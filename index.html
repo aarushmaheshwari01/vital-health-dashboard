@@ -289,12 +289,17 @@ footer{border-top:3px solid var(--ink);padding:24px 0 48px;font-size:14px;color:
     </details>
    </div>
    <div class="src">
-    <h3>Google Fit</h3>
-    <p class="small muted">Google Fit closes at the end of 2026, so export your history now.</p>
+    <h3>Google Health</h3>
+    <p class="small muted">Brings in the last 30 days of steps, active calories, sleep and workouts from the Google Health app on your phone. Free.</p>
+    <div class="btns"><button type="button" id="gh-sync">Sync Google Health</button></div>
+    <p class="small muted">Google may say the app isn't verified yet. Choose Advanced, then Go to Vital.</p>
+    <div class="status" id="gh-status"></div>
+    <details><summary class="small">Old Google Fit history</summary>
     <ol><li>Open takeout.google.com and select only Fit.</li><li>Unzip it and find <b>Daily activity metrics.csv</b>.</li><li>Upload that file here.</li></ol>
     <div class="btns"><span class="file"><button type="button" tabindex="-1">Upload Fit CSV</button><input type="file" id="gf-csv" accept=".csv,text/csv" aria-label="Upload Google Fit daily metrics CSV"></span></div>
     <a class="small" href="https://takeout.google.com/">Open Google Takeout</a>
     <div class="status" id="gf-status"></div>
+    </details>
    </div>
    <div class="src">
     <h3>About you</h3>
@@ -481,7 +486,7 @@ function kpis(){
  const inY=intake(y),bY=burn(y);
  const ch=(a,b,u='')=>b?`<b>${a>=b?'+':''}${Math.round(a-b)}${u}</b> vs last week`:'';
  const T=[
-  {v:(st??sty)?(st??sty).toLocaleString():'–',l:st?'Steps today':'Steps yesterday',d:st7?`7-day average ${Math.round(st7).toLocaleString()}`:'Import Google Fit'},
+  {v:(st??sty)?(st??sty).toLocaleString():'–',l:st?'Steps today':'Steps yesterday',d:st7?`7-day average ${Math.round(st7).toLocaleString()}`:'Sync Google Health'},
   {v:a7||'0',l:'Training min, 7 days',d:ch(a7,p7,' min')||'No training logged'},
   {v:r1(km7),l:'Km run, 7 days',d:ch(km7,kmp,' km')||'Sync Strava'},
   {v:sl.length?r1(avg(sl)):'–',l:'Avg sleep, 7 days',d:sl.length?`${sl.filter(x=>x<6.5).length} short nights`:'Add in check-in'},
@@ -899,6 +904,54 @@ async function applyAH(){
  render();fillCheckin($('ci-date').value||TODAY);const ok=await saveMany(pairs);
  $('store-status').textContent=`Apple Health: ${a.steps?a.steps.toLocaleString()+' steps':''}${a.sleep?`, ${a.sleep} h sleep`:''} added for ${fmtD(a.d)}${ok<pairs.length?', but not all of it saved':''}.`;
 }
+
+
+/* ---------- Google Health (GitHub Pages version, free Google Health API, browser only) ---------- */
+const GH_CLIENT='417100136339-5e09k71dgnlhur3akit661pkegj9ib97.apps.googleusercontent.com';
+const GH_SCOPES='https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.sleep.readonly';
+const GH_API='https://health.googleapis.com/v4/users/me/dataTypes/';
+let ghToken=null,ghExp=0;
+function ghLoadGis(){return window.google?.accounts?.oauth2?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=ok;sc.onerror=()=>no(new Error('gis'));document.head.appendChild(sc)})}
+function ghAuth(){if(ghToken&&Date.now()<ghExp)return Promise.resolve(ghToken);
+ return ghLoadGis().then(()=>new Promise((ok,no)=>{const c=google.accounts.oauth2.initTokenClient({client_id:GH_CLIENT,scope:GH_SCOPES,
+  callback:r=>{if(r.error||!r.access_token)return no(new Error(r.error||'denied'));ghToken=r.access_token;ghExp=Date.now()+((+r.expires_in||3600)-60)*1000;ok(ghToken)},
+  error_callback:e=>no(new Error(e?.type||'closed'))});c.requestAccessToken()}))}
+async function ghFetch(path,body){const r=await fetch(GH_API+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+ghToken,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+ if(!r.ok){let m='';try{m=(await r.json())?.error?.message||''}catch{}const e=new Error(m||('HTTP '+r.status));e.status=r.status;throw e}return r.json()}
+const ghDate=d=>({year:+d.slice(0,4),month:+d.slice(5,7),day:+d.slice(8,10)});
+const ghD=cd=>cd?.date?`${cd.date.year}-${String(cd.date.month).padStart(2,'0')}-${String(cd.date.day).padStart(2,'0')}`:null;
+const ghDur=s=>{const n=parseFloat(String(s||'').replace(/s$/,''));return isNaN(n)?0:Math.round(n/60)};
+async function ghRoll(type,from,to){return (await ghFetch(type+'/dataPoints:dailyRollUp',{range:{start:{date:ghDate(from)},end:{date:ghDate(addD(to,1))}},windowSizeDays:1})).rollupDataPoints||[]}
+async function ghList(type,filter,max=4){let out=[],tok='';for(let i=0;i<max;i++){const q=new URLSearchParams({filter,pageSize:'25'});if(tok)q.set('pageToken',tok);
+ const r=await ghFetch(type+'/dataPoints?'+String(q).replace(/\+/g,'%20'));out=out.concat(r.dataPoints||[]);tok=r.nextPageToken;if(!tok)break}return out}
+const ghKind=t=>{t=String(t||'');return /RUN|JOG|TREADMILL/.test(t)?'run':/WEIGHT|STRENGTH|BODY_WEIGHT|CALISTHENIC|CROSSFIT|HIIT|BOOTCAMP|CIRCUIT|KETTLEBELL|POWERLIFT/.test(t)?'strength':'other'};
+const ghName=t=>String(t||'Workout').toLowerCase().replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
+$('gh-sync').addEventListener('click',async()=>{const st=$('gh-status');st.className='status';
+ if(window.claude){st.textContent='Google Health sync works on the website version of Vital.';st.className='status err';return}
+ st.textContent='Opening Google sign-in…';
+ try{await ghAuth()}catch(e){st.textContent=/gis/.test(e.message)?'Could not load Google sign-in. Check your connection.':'Google sign-in was cancelled.';st.className='status err';return}
+ const from=addD(TODAY,-29),pairs=[],got={steps:0,sleep:0,ex:0};leaveDemo();
+ try{st.textContent='Reading steps and calories…';
+  const [steps,kcal]=await Promise.all([ghRoll('steps',from,TODAY),ghRoll('active-energy-burned',from,TODAY).catch(()=>[])]);
+  const day={};steps.forEach(p=>{const d=ghD(p.civilStartTime);const n=Math.round(+(p.steps?.countSum||0));if(d&&n)(day[d]=day[d]||{}).steps=n});
+  kcal.forEach(p=>{const d=ghD(p.civilStartTime);const k=Math.round(+(p.activeEnergyBurned?.kcalSum||0));if(d&&k)(day[d]=day[d]||{}).kcal=k});
+  Object.entries(day).forEach(([d,v])=>{if(!v.steps)return;S.steps[d]={...(S.steps[d]||{}),...v,src:'google-health'};pairs.push(['s_'+d,{t:'s',d,...S.steps[d]}]);got.steps++});
+  st.textContent='Reading sleep…';
+  const sl=await ghList('sleep',`sleep.interval.civil_end_time >= "${from}"`).catch(()=>[]);const slp={};
+  sl.forEach(p=>{const x=p.sleep;if(!x)return;const d=ghD(x.interval?.civilEndTime);const m=+(x.summary?.minutesAsleep||0);if(d&&m)slp[d]=(slp[d]||0)+m});
+  Object.entries(slp).forEach(([d,m])=>{const c=S.checkins[d]||{pain:[],sym:[]};if(c.sleep==null||c.sleep===''){S.checkins[d]={...c,sleep:r1(m/60)};pairs.push(['c_'+d,{t:'c',d,...S.checkins[d]}]);got.sleep++}});
+  st.textContent='Reading workouts…';
+  const ex=await ghList('exercise',`exercise.interval.civil_start_time >= "${from}"`).catch(()=>[]);
+  ex.forEach(p=>{const x=p.exercise;if(!x)return;const d=ghD(x.interval?.civilStartTime);if(!d)return;const ms=x.metricsSummary||{};
+   const km=r1((+ms.distanceMillimeters||0)/1e6);const v={date:d,kind:ghKind(x.exerciseType),name:String(x.displayName||ghName(x.exerciseType)).slice(0,80),min:ghDur(x.activeDuration),km:km||null,hr:+ms.averageHeartRateBeatsPerMinute||null,src:'google-health'};
+   if(v.kind!=='run')v.ex=ghName(x.exerciseType)+(km?` · ${km} km`:'');
+   const id='gh'+String(p.name||d+v.name).split('/').pop().replace(/[^a-z0-9]/gi,'').slice(-40);S.workouts[id]=v;pairs.push(['w_'+id,{t:'w',...v}]);got.ex++});
+  if(!pairs.length){st.textContent='Google Health had no steps, sleep or workouts for the last 30 days.';return}
+  render();fillCheckin($('ci-date').value||TODAY);const n=await saveMany(pairs,t=>st.textContent=t);
+  const pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;st.textContent=`Synced ${pl(got.steps,'day')} of steps, ${pl(got.sleep,'night')} of sleep and ${pl(got.ex,'workout')}${n<pairs.length?` (${n} of ${pairs.length} saved)`:''}.`;
+ }catch(e){ghToken=null;st.className='status err';
+  st.textContent=e.status===403?'Google said no access. Make sure you ticked all the boxes on the Google permission screen, then try again.':e.status===401?'Google sign-in expired. Tap Sync again.':'Google Health sync failed: '+e.message}
+});
 
 /* ---------- accounts (GitHub Pages version, Firebase) ---------- */
 const dlgEl=$('authdlg'),ast=$('auth-status');
