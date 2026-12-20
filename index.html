@@ -266,6 +266,27 @@ footer{border-top:3px solid var(--ink);padding:24px 0 48px;font-size:14px;color:
     <div class="status" id="lo-status"></div>
    </div>
    <div class="src">
+    <h3>Apple Health</h3>
+    <p class="small muted">Steps, sleep, workouts and weight from your iPhone and Apple Watch. Free, no app needed.</p>
+    <ol><li>History: in the Health app, tap your photo, then Export All Health Data. Upload the export.zip here.</li><li>Every day: set up the free iPhone Shortcut below.</li></ol>
+    <div class="btns"><span class="file"><button type="button" tabindex="-1">Upload Health export</button><input type="file" id="ah-file" accept=".zip,.xml,application/zip,text/xml" aria-label="Upload Apple Health export.zip or export.xml"></span></div>
+    <div class="status" id="ah-status"></div>
+    <details><summary class="small">Daily auto-sync with an iPhone Shortcut</summary>
+     <ol class="small">
+      <li>Open Shortcuts, tap +, name it "Send to Vital".</li>
+      <li>Add <b>Find Health Samples</b>: Type is Steps, Start Date is Today. Then <b>Calculate Statistics</b>: Sum.</li>
+      <li>Add <b>Find Health Samples</b>: Type is Sleep, Start Date is in the last 1 day, Value is Asleep. Then <b>Calculate Statistics</b>: Sum of Duration, in hours.</li>
+      <li>Add <b>Find Health Samples</b>: Type is Active Energy, Start Date is Today. Then <b>Calculate Statistics</b>: Sum.</li>
+      <li>Add <b>Format Date</b>: Current Date, custom format yyyy-MM-dd.</li>
+      <li>Add <b>Text</b> with the link below, putting each result in its place, then <b>Open URLs</b>.</li>
+      <li>In Automation, add Time of Day, 9 PM, Run Immediately, and pick this shortcut.</li>
+     </ol>
+     <code id="ah-tpl" style="display:block;padding:8px;background:var(--bg);font-size:13px">https://aarushmaheshwari01.github.io/vital-health-dashboard/#ah&amp;d=DATE&amp;steps=STEPS&amp;sleep=SLEEP&amp;kcal=ENERGY</code>
+     <div class="btns"><button type="button" class="ghost" id="ah-copy">Copy link</button></div>
+     <p class="small muted">Sign in on your iPhone first so the data reaches your account.</p>
+    </details>
+   </div>
+   <div class="src">
     <h3>Google Fit</h3>
     <p class="small muted">Google Fit closes at the end of 2026, so export your history now.</p>
     <ol><li>Open takeout.google.com and select only Fit.</li><li>Unzip it and find <b>Daily activity metrics.csv</b>.</li><li>Upload that file here.</li></ol>
@@ -604,6 +625,7 @@ function standalone(){
  $('askb').disabled=true;document.querySelectorAll('#presets button').forEach(b=>b.disabled=true);off('ask-status','The coach works in the Claude version of this dashboard.');
  const docs=lsOK?loadLocal():[];
  if(docs.length){demo=false;S={profile:{},checkins:{},workouts:{},steps:{},meals:{}};ingest(docs);fillProfile();fillCheckin(TODAY);render()}
+ setTimeout(()=>{if(!cloud)applyAH()},5000);
 }
 const clean=o=>JSON.parse(JSON.stringify(o));
 const LS='vital:';
@@ -761,6 +783,62 @@ async function ask(){
 fillCheckin(TODAY);
 boot();
 
+
+/* ---------- Apple Health ---------- */
+$('ah-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('ah-tpl').textContent);$('ah-copy').textContent='Copied'}catch{$('ah-copy').textContent='Select and copy the link above'}});
+async function* xmlChunks(file){
+ const dec=new TextDecoder();
+ if(/\.zip$/i.test(file.name)||file.type.includes('zip')){
+  if(!window.JSZip)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=res;s.onerror=()=>rej(new Error('Could not load the unzip tool'));document.head.appendChild(s)});
+  const zip=await JSZip.loadAsync(file);const ent=Object.values(zip.files).find(f=>/(^|\/)export\.xml$/i.test(f.name));
+  if(!ent)throw new Error('No export.xml inside that zip');
+  const q=[];let done=false,err=null,wake=null;
+  ent.internalStream('uint8array').on('data',c=>{q.push(c);wake&&wake()}).on('end',()=>{done=true;wake&&wake()}).on('error',e=>{err=e;wake&&wake()}).resume();
+  while(true){if(err)throw err;if(q.length){yield dec.decode(q.shift(),{stream:true});continue}if(done)return;await new Promise(r=>wake=r);wake=null}
+ }else{const rd=file.stream().getReader();while(true){const {value,done}=await rd.read();if(done)return;yield dec.decode(value,{stream:true})}}
+}
+const attr=(s,k)=>{const m=s.match(new RegExp(' '+k+'="([^"]*)"'));return m?m[1]:''};
+const ahTime=s=>Date.parse(s.replace(' ','T').replace(/ ?([+-]\d\d)(\d\d)$/,'$1:$2'));
+function ahScan(text,A){
+ for(const m of text.matchAll(/<(Record|Workout|WorkoutStatistics)\s[^>]*>/g)){const tag=m[0];
+  if(m[1]==='Record'){const ty=attr(tag,'type'),sd=attr(tag,'startDate'),d=sd.slice(0,10);
+   if(ty==='HKQuantityTypeIdentifierStepCount'){if(d>=A.cut){const src=attr(tag,'sourceName'),o=A.steps[d]=A.steps[d]||{};o[src]=(o[src]||0)+(+attr(tag,'value')||0)}}
+   else if(ty==='HKCategoryTypeIdentifierSleepAnalysis'){if(/Asleep/.test(attr(tag,'value'))){const ed=attr(tag,'endDate'),dd=ed.slice(0,10);if(dd>=A.cut){const h=(ahTime(ed)-ahTime(sd))/36e5,src=attr(tag,'sourceName');if(h>0&&h<16){const o=A.sleep[dd]=A.sleep[dd]||{};o[src]=(o[src]||0)+h}}}}
+   else if(ty==='HKQuantityTypeIdentifierBodyMass'&&d>=A.wtD){A.wtD=d;A.wt=+attr(tag,'value')*(attr(tag,'unit')==='lb'?0.4536:1)}
+  }else if(m[1]==='Workout'){A.last=null;const sd=attr(tag,'startDate'),d=sd.slice(0,10);if(d>=A.cut){const u=attr(tag,'durationUnit');let min=+attr(tag,'duration')||0;if(u==='s')min/=60;if(u==='h')min*=60;let km=+attr(tag,'totalDistance')||0;if(attr(tag,'totalDistanceUnit')==='mi')km*=1.609;const w={d,ty:attr(tag,'workoutActivityType').replace('HKWorkoutActivityType',''),min:Math.round(min),km:r1(km),sd};A.works.push(w);A.last=w}}
+  else if(A.last&&!A.last.km&&/Distance(WalkingRunning|Cycling|Swimming)/.test(attr(tag,'type'))){let km=+attr(tag,'sum')||0;const u=attr(tag,'unit');if(u==='mi')km*=1.609;if(u==='m')km/=1000;A.last.km=r1(km)}
+ }
+}
+$('ah-file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const st=$('ah-status');st.className='status';
+ const A={cut:addD(TODAY,-120),steps:{},sleep:{},works:[],wt:null,wtD:'',last:null};let buf='',bytes=0;
+ try{
+  st.textContent='Reading your Health export…';
+  for await(const ch of xmlChunks(f)){bytes+=ch.length;buf+=ch;const k=buf.lastIndexOf('<');if(k>0){ahScan(buf.slice(0,k),A);buf=buf.slice(k)}
+   if(bytes%(20e6)<ch.length)st.textContent=`Reading your Health export… ${Math.round(bytes/1e6)} MB`}
+  ahScan(buf,A);
+  const {steps,sleep,works,wt}=A;
+  leaveDemo();const pairs=[];
+
+  Object.entries(steps).forEach(([d,bySrc])=>{const v=Math.round(Math.max(...Object.values(bySrc)));const ex=S.steps[d]||{};S.steps[d]={...ex,steps:v};pairs.push(['s_'+d,{t:'s',d,...S.steps[d]}])});
+  Object.entries(sleep).forEach(([d,bySrc])=>{const h=r1(Math.max(...Object.values(bySrc)));const c=S.checkins[d]||{};if(c.sleep==null||c.sleep===''){S.checkins[d]={pain:[],sym:[],...c,sleep:h};pairs.push(['c_'+d,{t:'c',d,...S.checkins[d]}])}});
+  works.forEach(w=>{const run=/Running/.test(w.ty),str=/Strength|CrossTraining|HighIntensity|Functional/.test(w.ty);const v={date:w.d,kind:run?'run':str?'strength':'other',name:w.ty.replace(/([a-z])([A-Z])/g,'$1 $2')||'Workout',min:w.min,km:run?w.km:0,ex:run?'':(w.km?r1(w.km)+' km':''),src:'apple'};const id='ah'+w.sd.replace(/\D/g,'').slice(0,14);S.workouts[id]=v;pairs.push(['w_'+id,{t:'w',...v}])});
+  if(wt&&!S.profile.wt){S.profile={...S.profile,wt:r1(wt)};pairs.push(['profile',{t:'p',...S.profile}]);fillProfile()}
+  if(!pairs.length){st.textContent='Found nothing from the last 120 days in that export.';st.className='status err';return}
+  render();const saved=await saveMany(pairs,x=>st.textContent=x);
+  st.textContent=`Imported ${Object.keys(steps).length} days of steps, ${Object.keys(sleep).length} nights of sleep and ${works.length} workouts${saved<pairs.length?` (${saved} of ${pairs.length} saved)`:''}.`;
+ }catch(err){st.textContent='Could not read that export: '+(err?.message||'unknown error');st.className='status err'}
+ e.target.value='';
+});
+let ahPending=null,ahDone=false;
+(()=>{const h=location.hash;if(h.startsWith('#ah')){const q=new URLSearchParams(h.slice(3).replace(/^&/,''));ahPending={d:toDate(q.get('d')||'')||TODAY,steps:Math.round(num(q.get('steps')||'')),sleep:(x=>r1(x>1440?x/3600:x>24?x/60:x))(num(q.get('sleep')||'')),kcal:Math.round(num(q.get('kcal')||''))};try{history.replaceState(null,'',location.pathname+location.search)}catch{}}})();
+async function applyAH(){
+ if(ahDone||!ahPending)return;ahDone=true;const a=ahPending,pairs=[];leaveDemo();
+ if(a.steps){S.steps[a.d]={...(S.steps[a.d]||{}),steps:a.steps,...(a.kcal?{kcal:a.kcal}:{})};pairs.push(['s_'+a.d,{t:'s',d:a.d,...S.steps[a.d]}])}
+ if(a.sleep){const c=S.checkins[a.d]||{pain:[],sym:[]};if(c.sleep==null||c.sleep===''){S.checkins[a.d]={...c,sleep:a.sleep};pairs.push(['c_'+a.d,{t:'c',d:a.d,...S.checkins[a.d]}])}}
+ render();fillCheckin($('ci-date').value||TODAY);const ok=await saveMany(pairs);
+ $('store-status').textContent=`Apple Health: ${a.steps?a.steps.toLocaleString()+' steps':''}${a.sleep?`, ${a.sleep} h sleep`:''} added for ${fmtD(a.d)}${ok<pairs.length?', but not all of it saved':''}.`;
+}
+
 /* ---------- accounts (GitHub Pages version, Firebase) ---------- */
 const dlgEl=$('authdlg'),ast=$('auth-status');
 const openAuth=()=>{ast.textContent='';try{dlgEl.showModal()}catch{dlgEl.setAttribute('open','')}};
@@ -792,10 +870,12 @@ async function onAuth(user,api){
    S={profile:{},checkins:{},workouts:{},steps:{},meals:{}};demo=!docs.length;if(demo)S=makeDemo();else ingest(docs);
    fillProfile();fillCheckin(TODAY);render();
    if(loc.length)$('store-status').textContent=`Saved to your account. Moved ${loc.length} entries from this browser into it.`;
+   applyAH();
   }catch(e){$('store-status').textContent='Signed in, but could not load your data: '+(e?.message||'unknown error')}
  }else{
   cloud=null;$('store-status').textContent=lsOK?'Saved in this browser only. Sign in to save to your account.':'Sign in to save your data.';
   const docs=lsOK?loadLocal():[];S=docs.length?{profile:{},checkins:{},workouts:{},steps:{},meals:{}}:makeDemo();demo=!docs.length;if(docs.length)ingest(docs);fillProfile();fillCheckin(TODAY);render();
+  applyAH();
  }
 }
 window.addEventListener('vital-cloud',e=>{const api=e.detail;wireAuth(api);api.onChange(u=>onAuth(u,api))});
