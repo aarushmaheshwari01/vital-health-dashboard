@@ -188,7 +188,9 @@ footer{border-top:3px solid var(--ink);padding:24px 0 48px;font-size:14px;color:
      <div><label for="am-date">Date</label><input type="date" id="am-date"></div>
      <div><label for="am-meal">Meal</label><select id="am-meal"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select></div>
     </div>
-    <label for="am-name">What you ate</label><input type="text" id="am-name" placeholder="2 rotis, dal, paneer sabzi">
+    <label for="am-name">What you ate</label><input type="text" id="am-name" placeholder="2 rotis, 1 bowl dal, paneer sabzi">
+    <div class="btns"><button type="button" class="ghost" id="am-est">Estimate calories</button></div>
+    <p class="small muted" style="margin:6px 0 0">Type the meal and Vital fills in calories and protein. Change any number if you know better.</p>
     <div class="row">
      <div><label for="am-kcal">Calories</label><input type="number" id="am-kcal" min="0" inputmode="numeric"></div>
      <div><label for="am-p">Protein (g)</label><input type="number" id="am-p" min="0" inputmode="numeric"></div>
@@ -600,8 +602,67 @@ $('am-photo').addEventListener('change',async e=>{const f=e.target.files[0];if(!
  }catch(err){st.textContent=err?.code==='not_granted'?'Claude access was not allowed for this page. Type the meal below.':err?.code==='rate_limited'?'Too many requests. Try again in a minute.':'Could not read the photo: '+(err?.message||'unknown error');st.className='status err'}
  e.target.value='';
 });
+/* ---------- meal estimate from text ---------- */
+// per typical serving: [kcal, protein g, carbs g, fat g, serving label, grams per serving or 0]
+const FOOD=[
+ [['roti','chapati','phulka'],[110,3,18,3,'piece',40]],[['paratha','parantha'],[260,5,36,10,'piece',80]],[['aloo paratha'],[300,6,42,12,'piece',110]],[['naan'],[260,8,45,5,'piece',90]],[['puri','poori'],[100,2,12,5,'piece',25]],[['bhatura'],[290,6,40,12,'piece',90]],
+ [['brown rice'],[215,5,45,2,'bowl',195]],[['rice','chawal'],[205,4,45,0,'bowl',160]],[['jeera rice'],[250,4,46,5,'bowl',160]],[['pulao'],[300,6,48,9,'bowl',180]],[['chicken biryani'],[550,25,60,22,'plate',300]],[['veg biryani','biryani'],[450,10,65,16,'plate',300]],[['khichdi'],[250,9,40,6,'bowl',220]],[['curd rice'],[280,8,42,8,'bowl',220]],
+ [['dal makhani'],[330,12,30,18,'bowl',200]],[['dal','daal','lentil'],[180,9,26,4,'bowl',200]],[['rajma'],[230,11,32,6,'bowl',200]],[['chole','chana masala','chickpea'],[260,11,35,9,'bowl',200]],[['kadhi'],[200,6,15,12,'bowl',200]],[['sambar'],[130,6,18,4,'bowl',200]],[['rasam'],[60,2,8,2,'bowl',200]],
+ [['palak paneer'],[280,14,10,20,'bowl',200]],[['paneer butter masala','shahi paneer','paneer makhani'],[400,16,14,32,'bowl',200]],[['paneer bhurji'],[320,18,8,24,'bowl',150]],[['paneer tikka'],[300,20,8,20,'plate',150]],[['paneer sabzi','paneer curry','matar paneer','kadai paneer'],[320,15,14,23,'bowl',200]],[['paneer'],[265,18,4,20,'100 g',100]],
+ [['butter chicken','chicken tikka masala'],[430,30,12,29,'bowl',220]],[['chicken curry','chicken masala'],[320,28,8,19,'bowl',220]],[['chicken tikka','tandoori chicken'],[260,32,4,12,'plate',180]],[['grilled chicken','chicken breast'],[230,40,0,7,'piece',140]],[['chicken'],[240,27,0,14,'100 g',100]],
+ [['mutton curry','mutton','lamb curry'],[420,28,8,30,'bowl',220]],[['fish curry'],[260,24,8,14,'bowl',220]],[['fish fry','fried fish'],[300,25,10,18,'piece',150]],[['fish'],[180,26,0,8,'100 g',100]],[['egg curry'],[280,14,10,20,'bowl',220]],
+ [['omelette','omelet'],[190,13,2,14,'2 eggs',0]],[['egg bhurji','scrambled egg'],[220,14,3,17,'2 eggs',0]],[['boiled egg','egg','eggs','anda'],[78,6,1,5,'egg',50]],[['egg white'],[17,4,0,0,'white',33]],
+ [['tofu'],[145,15,4,8,'100 g',100]],[['soya chunks','soya','soy chunks'],[170,26,16,0,'50 g dry',50]],[['sprouts'],[100,7,15,1,'bowl',100]],
+ [['mixed veg','sabzi','sabji','bhaji','vegetable curry','veg curry'],[150,4,16,8,'bowl',150]],[['aloo gobi'],[180,4,20,10,'bowl',150]],[['aloo','potato sabzi','aloo sabzi'],[200,3,28,9,'bowl',150]],[['bhindi'],[150,3,12,10,'bowl',150]],[['baingan bharta'],[160,3,14,10,'bowl',150]],[['salad'],[80,3,12,2,'bowl',150]],[['raita'],[90,4,8,4,'bowl',150]],
+ [['idli'],[60,2,12,0,'piece',40]],[['masala dosa'],[350,7,48,14,'piece',0]],[['dosa'],[170,4,28,5,'piece',0]],[['uttapam'],[220,6,34,7,'piece',0]],[['medu vada','vada'],[150,4,14,9,'piece',50]],[['upma'],[250,6,38,8,'plate',200]],[['poha'],[250,5,42,7,'plate',200]],[['dhokla'],[80,3,12,2,'piece',40]],
+ [['oats','oatmeal','porridge'],[300,10,50,6,'bowl',0]],[['muesli','cornflakes','cereal'],[220,6,42,3,'bowl',0]],[['bread','toast'],[75,3,14,1,'slice',30]],[['sandwich'],[300,12,36,12,'piece',0]],[['peanut butter'],[95,4,3,8,'tbsp',16]],[['butter'],[100,0,0,11,'tbsp',14]],[['ghee'],[45,0,0,5,'tsp',5]],[['jam'],[50,0,13,0,'tbsp',20]],
+ [['greek yogurt'],[130,12,8,5,'bowl',150]],[['curd','dahi','yogurt'],[100,6,7,5,'bowl',150]],[['buttermilk','chaas'],[40,2,5,1,'glass',200]],[['lassi'],[220,7,32,7,'glass',250]],[['milk'],[150,8,12,8,'glass',250]],[['whey','protein shake','protein powder'],[120,24,3,2,'scoop',30]],
+ [['banana'],[105,1,27,0,'piece',120]],[['apple'],[95,0,25,0,'piece',180]],[['orange'],[60,1,15,0,'piece',130]],[['mango'],[150,1,37,1,'piece',200]],[['papaya'],[60,1,15,0,'bowl',150]],[['grapes'],[70,1,18,0,'bowl',100]],[['watermelon'],[45,1,11,0,'bowl',150]],[['fruit'],[80,1,20,0,'bowl',150]],[['dates','khajur'],[65,0,18,0,'piece',24]],
+ [['almonds','badam'],[7,0.3,0.2,0.6,'almond',1.2]],[['cashew','kaju'],[9,0.3,0.5,0.7,'cashew',1.5]],[['nuts','mixed nuts','dry fruits'],[170,6,6,15,'handful',30]],[['peanuts','moongphali'],[170,7,5,14,'handful',30]],[['makhana'],[100,3,20,0,'bowl',30]],
+ [['samosa'],[260,4,30,14,'piece',100]],[['pakora','pakoda','bhajji'],[75,2,7,4,'piece',25]],[['kachori'],[190,4,22,10,'piece',60]],[['pav bhaji'],[400,10,55,16,'plate',0]],[['vada pav'],[290,6,40,12,'piece',0]],[['pani puri','golgappa'],[35,1,6,1,'piece',0]],[['bhel'],[200,5,32,6,'plate',0]],[['momos','momo'],[40,2,6,1,'piece',0]],[['maggi','noodles'],[350,8,50,14,'plate',0]],[['chowmein','hakka noodles'],[400,10,58,14,'plate',0]],[['fried rice'],[380,8,58,12,'plate',0]],
+ [['pizza'],[285,12,36,10,'slice',0]],[['burger'],[450,20,45,22,'piece',0]],[['fries','french fries'],[365,4,48,17,'medium',0]],[['pasta'],[400,13,60,12,'plate',0]],[['wrap','roll','kathi roll','frankie'],[380,15,42,16,'piece',0]],
+ [['gulab jamun'],[150,2,25,5,'piece',0]],[['rasgulla'],[120,2,25,1,'piece',0]],[['ladoo','laddu'],[180,3,24,8,'piece',0]],[['jalebi'],[150,1,30,4,'piece',0]],[['kheer'],[250,6,38,8,'bowl',0]],[['halwa'],[300,4,40,14,'bowl',0]],[['ice cream'],[140,2,17,7,'scoop',0]],[['chocolate'],[230,3,25,13,'bar',45]],[['biscuit','cookie'],[50,1,7,2,'piece',10]],
+ [['chai','tea'],[80,2,12,2,'cup',0]],[['black coffee'],[5,0,0,0,'cup',0]],[['coffee'],[70,3,8,3,'cup',0]],[['coke','cola','soft drink','pepsi'],[140,0,39,0,'can',0]],[['juice'],[110,1,26,0,'glass',0]],[['beer'],[150,1,13,0,'bottle',0]],[['coconut water'],[45,0,10,0,'glass',0]],
+ [['papad'],[50,2,8,1,'piece',0]],[['pickle','achar'],[30,0,2,3,'tbsp',0]]
+].flatMap(([names,v])=>names.map(n=>[n,v])).sort((a,b)=>b[0].length-a[0].length);
+const WORDN={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,half:0.5,quarter:0.25,couple:2,few:3};
+function estimateLocal(text){
+ const out={kcal:0,p:0,c:0,f:0,parts:[],unknown:[]};
+ text.toLowerCase().split(/,|\+|\band\b|\bwith\b|&|\n/).map(s=>s.trim()).filter(Boolean).forEach(seg=>{
+  const hit=FOOD.find(([n])=>new RegExp('\\b'+n.replace(/ /g,'\\s+')+'s?\\b').test(seg));
+  if(!hit){out.unknown.push(seg);return}
+  const [name,[k,p,c,f,unit,g]]=hit;let q=1;
+  const gm=seg.match(/(\d+(?:\.\d+)?)\s*(g|gm|gms|grams?)\b/),ml=seg.match(/(\d+(?:\.\d+)?)\s*ml\b/);
+  const nm=seg.match(/(\d+(?:\.\d+)?|\d+\/\d+)/),wm=seg.match(/\b(a|an|one|two|three|four|five|six|half|quarter|couple|few)\b/);
+  if(gm&&g)q=+gm[1]/g;else if(ml)q=+ml[1]/250;else if(nm){q=nm[1].includes('/')?eval(nm[1]):+nm[1]}else if(wm)q=WORDN[wm[1]];
+  if(unit==='2 eggs'&&(nm||wm))q/=2;
+  if(/\b(large|big)\b/.test(seg))q*=1.4;if(/\b(small)\b/.test(seg))q*=0.7;
+  q=Math.max(0.1,Math.min(q,20));
+  out.kcal+=k*q;out.p+=p*q;out.c+=c*q;out.f+=f*q;out.parts.push(`${name} ×${Math.round(q*10)/10} (${Math.round(k*q)} kcal)`);
+ });
+ ['kcal','p','c','f'].forEach(x=>out[x]=Math.round(out[x]));return out;
+}
+async function estimateMeal(text){
+ try{
+  sample=sample||(window.claude?await window.claude.use('sample'):null);
+  if(sample){const r=await sample.json(`Estimate the nutrition of this meal as typed by a person in India. Assume typical Indian home portions unless they say otherwise (1 roti ~40 g, 1 bowl/katori ~200 g). Meal: "${text.replace(/"/g,"'")}". Return JSON only: {"kcal":0,"protein":0,"carbs":0,"fat":0,"parts":["2 roti ~220 kcal"],"note":"short note on any assumption"}`,{modelTier:'default'});
+   if(r&&+r.kcal>0)return{kcal:Math.round(+r.kcal),p:Math.round(+r.protein||0),c:Math.round(+r.carbs||0),f:Math.round(+r.fat||0),parts:(r.parts||[]).map(String),unknown:[],note:r.note||'',ai:true}}
+ }catch(e){console.log('AI estimate unavailable',e)}
+ return estimateLocal(text);
+}
+async function runEstimate(){
+ const txt=$('am-name').value.trim(),st=$('am-status');if(!txt){st.textContent='Type what you ate first.';st.className='status err';return null}
+ st.className='status';st.textContent='Estimating…';$('am-est').disabled=true;
+ try{const r=await estimateMeal(txt);
+  if(!r.kcal){st.textContent=`I couldn't recognise ${r.unknown.length?'"'+r.unknown.join('", "')+'"':'that'}. Try simpler words like "2 roti, 1 bowl dal", or type the calories yourself.`;st.className='status err';return null}
+  $('am-kcal').value=r.kcal;$('am-p').value=r.p;$('am-c').value=r.c;$('am-f').value=r.f;
+  st.textContent=`Estimate: ${r.parts.join(', ')} = about ${r.kcal} kcal, ${r.p} g protein.${r.unknown.length?` Not counted: ${r.unknown.join(', ')}.`:''}${r.note?' '+r.note:''}`;
+  return r}finally{$('am-est').disabled=false}
+}
+$('am-est').addEventListener('click',runEstimate);
 $('addm').addEventListener('submit',async e=>{e.preventDefault();
  const nm=$('am-name').value.trim(),st=$('am-save');if(!nm){st.textContent='Say what you ate, or snap a photo.';st.className='status err';return}
+ if(!$('am-kcal').value){await runEstimate()}
  const d=$('am-date').value||TODAY;leaveDemo();const day=S.meals[d]||{items:[]};
  day.items=[...day.items,{name:nm,meal:$('am-meal').value,kcal:+$('am-kcal').value||0,p:+$('am-p').value||0,c:+$('am-c').value||0,f:+$('am-f').value||0}];S.meals[d]=day;render();
  const ok=await save('m_'+d,{t:'m',d,items:day.items});
