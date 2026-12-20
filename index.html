@@ -96,6 +96,9 @@ button:disabled{opacity:.5;cursor:default}
 details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:32px}
 .exhead,.exrow{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) 44px;gap:6px;align-items:center}
 .exhead{font-size:13px;color:var(--grey)}.exrow{margin-bottom:6px}.exrow input{padding:8px}.exrow button{padding:0;min-width:44px;background:transparent;color:var(--grey);border:1px solid var(--line)}
+dialog{border:0;padding:24px;max-width:420px;width:calc(100% - 32px);background:var(--bg);color:var(--ink);border-top:6px solid var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.55)}
+#acct button{min-height:36px;padding:4px 12px;font-size:14px}
 footer{border-top:3px solid var(--ink);padding:24px 0 48px;font-size:14px;color:var(--grey)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -104,11 +107,24 @@ footer{border-top:3px solid var(--ink);padding:24px 0 48px;font-size:14px;color:
 <header>
  <div class="wrap top">
   <div class="brand">Vital<b>.</b></div>
-  <div class="muted small" id="today">Today</div>
+  <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span class="muted small" id="today">Today</span><span id="acct" hidden></span></div>
  </div>
 </header>
 <div class="banner" id="demo" hidden><div class="wrap"><span>You're looking at sample data. Do a check-in, log a meal or sync Strava, and your own numbers replace it.</span><a href="#sources" style="color:#fff;font-weight:700">Connect your apps</a></div></div>
 
+<dialog id="authdlg" aria-labelledby="auth-h">
+ <form id="authf" method="dialog">
+  <h3 id="auth-h">Sign in to Vital</h3>
+  <p class="small muted" style="margin:6px 0 12px">Your logs are saved to your account, so they follow you to any phone or computer.</p>
+  <button type="button" id="auth-google" style="width:100%">Continue with Google</button>
+  <p class="small muted" style="text-align:center;margin:12px 0 0">or use email</p>
+  <label for="auth-email">Email</label><input type="email" id="auth-email" autocomplete="email">
+  <label for="auth-pass">Password</label><input type="password" id="auth-pass" autocomplete="current-password" minlength="6">
+  <div class="btns"><button type="button" id="auth-in">Sign in</button><button type="button" class="ghost" id="auth-up">Create account</button></div>
+  <div class="btns"><button type="button" class="ghost" id="auth-reset" style="border:0;padding-left:0;text-decoration:underline">Forgot password?</button><button type="button" class="ghost" id="auth-close" style="margin-left:auto">Not now</button></div>
+  <div class="status" id="auth-status" role="status"></div>
+ </form>
+</dialog>
 <main class="wrap">
  <div class="hero" id="readiness">
   <div>
@@ -230,13 +246,21 @@ footer{border-top:3px solid var(--ink);padding:24px 0 48px;font-size:14px;color:
     <div class="status" id="strava-status"></div>
    </div>
    <div class="src">
-    <h3>Import from another app</h3>
-    <p class="small muted">Only if you used a workout or food app before, such as Liftoff.</p>
-    <ol><li>Screenshots of your workout log or food diary. Claude reads them.</li><li>Or a CSV export, if your Liftoff version offers one.</li></ol>
-    <div class="btns">
-     <span class="file"><button type="button" tabindex="-1">Upload screenshots</button><input type="file" id="lo-img" accept="image/png,image/jpeg,image/webp" multiple aria-label="Upload Liftoff screenshots"></span>
-     <span class="file"><button type="button" class="ghost" tabindex="-1">Upload CSV</button><input type="file" id="lo-csv" accept=".csv,text/csv" aria-label="Upload Liftoff CSV"></span>
-    </div>
+    <h3>Hevy</h3>
+    <p class="small muted">Free gym log for sets, reps and weights. Your sessions reach Vital through Strava.</p>
+    <ol><li>Install Hevy (free) and log your workouts there.</li><li>In Hevy: Profile, Settings, Integrations, Strava, then Connect.</li><li>Keep "Sync with Strava" on when you save a workout, then tap Sync Strava here.</li></ol>
+    <a class="small" href="https://www.hevyapp.com/">Get Hevy</a>
+   </div>
+   <div class="src">
+    <h3>Meals</h3>
+    <p class="small muted">No app needed. Use "Log a meal" above: snap your plate and Claude estimates the food, calories and protein (in the Claude version).</p>
+    <details><summary class="small">Bring in old logs from another app</summary>
+     <p class="small muted">Upload screenshots of a workout log or food diary, or a CSV export.</p>
+     <div class="btns">
+      <span class="file"><button type="button" tabindex="-1">Upload screenshots</button><input type="file" id="lo-img" accept="image/png,image/jpeg,image/webp" multiple aria-label="Upload screenshots of old logs"></span>
+      <span class="file"><button type="button" class="ghost" tabindex="-1">Upload CSV</button><input type="file" id="lo-csv" accept=".csv,text/csv" aria-label="Upload CSV of old logs"></span>
+     </div>
+    </details>
     <div class="status" id="lo-status"></div>
    </div>
    <div class="src">
@@ -582,8 +606,9 @@ function standalone(){
 const clean=o=>JSON.parse(JSON.stringify(o));
 const LS='vital:';
 const lsOK=(()=>{try{localStorage.setItem(LS+'t','1');localStorage.removeItem(LS+'t');return true}catch{return false}})();
-let local=false;
+let local=false,cloud=null;
 async function save(id,obj){
+ if(cloud){try{await cloud.save(id,clean(obj));return true}catch(e){console.log('cloud save failed',e);return false}}
  if(local){try{localStorage.setItem(LS+id,JSON.stringify(clean(obj)));return true}catch{return false}}
  if(!db||!base)return false;try{await db.doc(base+'/'+id).set(clean(obj));return true}catch(e){console.log('save failed',e);return false}}
 function loadLocal(){const docs=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(LS)&&k!==LS+'t'){try{docs.push({id:k.slice(LS.length),v:JSON.parse(localStorage.getItem(k))})}catch{}}}return docs}
@@ -643,7 +668,7 @@ $('lo-csv').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)
    const food=col(r,'food','meal','item');const kcal=num(col(r,'calories','kcal','energy'));
    if(food&&kcal){(ms[d]=ms[d]||[]).push({name:food,kcal:Math.round(kcal),p:Math.round(num(col(r,'protein')))});return}
    const ex=col(r,'exercise','movement','lift');if(!ex)return;const k=d+'|'+(col(r,'workout','routine','session')||'Workout');
-   const w=ws[k]=ws[k]||{date:d,kind:'strength',name:col(r,'workout','routine','session')||'Workout',parts:{},min:Math.round(num(col(r,'duration','minutes')))||0,src:'liftoff'};
+   const w=ws[k]=ws[k]||{date:d,kind:'strength',name:col(r,'workout','routine','session')||'Workout',parts:{},min:Math.round(num(col(r,'duration','minutes')))||0,src:'import'};
    const sets=num(col(r,'sets'))||1,reps=num(col(r,'reps')),kg=num(col(r,'weight','kg','load'));
    const p=w.parts[ex]=w.parts[ex]||{n:0,reps,kg};p.n+=sets;p.kg=Math.max(p.kg,kg);});
   const pairs=[];
@@ -659,9 +684,9 @@ $('lo-img').addEventListener('change',async e=>{const files=[...e.target.files];
   if(!sample){st.textContent='Reading screenshots needs Claude, which is not available in this view.';st.className='status err';return}
   const lim=await sample.limits();if(!lim.images){st.textContent='Image reading is not available here. Use a CSV or add by hand.';st.className='status err';return}
   st.textContent=`Claude is reading ${files.length} screenshot${files.length>1?'s':''}…`;
-  const res=await sample.json(`These are screenshots from the Liftoff app (a workout log and food diary). Today is ${TODAY}. Extract every workout and every food entry you can see. If a screenshot shows a weekday or relative date, convert it to YYYY-MM-DD using today's date. Return JSON only: {"workouts":[{"date":"YYYY-MM-DD","name":"Leg day","minutes":60,"exercises":[{"name":"Squat","sets":5,"reps":5,"kg":100}]}],"meals":[{"date":"YYYY-MM-DD","name":"Chicken rice","kcal":650,"protein":40}]}. Use 0 for unknown numbers. Use empty arrays if none.`,{images:files,modelTier:'default'});
+  const res=await sample.json(`These are screenshots from a fitness app (a workout log and/or food diary). Today is ${TODAY}. Extract every workout and every food entry you can see. If a screenshot shows a weekday or relative date, convert it to YYYY-MM-DD using today's date. Return JSON only: {"workouts":[{"date":"YYYY-MM-DD","name":"Leg day","minutes":60,"exercises":[{"name":"Squat","sets":5,"reps":5,"kg":100}]}],"meals":[{"date":"YYYY-MM-DD","name":"Chicken rice","kcal":650,"protein":40}]}. Use 0 for unknown numbers. Use empty arrays if none.`,{images:files,modelTier:'default'});
   leaveDemo();const pairs=[];
-  (res?.workouts||[]).forEach((w,i)=>{const d=toDate(String(w.date||''))||TODAY;const v={date:d,kind:'strength',name:String(w.name||'Workout').slice(0,80),min:+w.minutes||60,ex:(w.exercises||[]).map(x=>`${x.name} ${x.sets||'?'}x${x.reps||'?'}${+x.kg?' '+x.kg+'kg':''}`).join(', ').slice(0,400),src:'liftoff'};const id='li'+d.replace(/-/g,'')+v.name.replace(/[^a-z0-9]/gi,'').slice(0,20);S.workouts[id]=v;pairs.push(['w_'+id,{t:'w',...v}])});
+  (res?.workouts||[]).forEach((w,i)=>{const d=toDate(String(w.date||''))||TODAY;const v={date:d,kind:'strength',name:String(w.name||'Workout').slice(0,80),min:+w.minutes||60,ex:(w.exercises||[]).map(x=>`${x.name} ${x.sets||'?'}x${x.reps||'?'}${+x.kg?' '+x.kg+'kg':''}`).join(', ').slice(0,400),src:'import'};const id='li'+d.replace(/-/g,'')+v.name.replace(/[^a-z0-9]/gi,'').slice(0,20);S.workouts[id]=v;pairs.push(['w_'+id,{t:'w',...v}])});
   const md={};(res?.meals||[]).forEach(m=>{const d=toDate(String(m.date||''))||TODAY;(md[d]=md[d]||[]).push({name:String(m.name||'Food').slice(0,80),kcal:Math.round(+m.kcal||0),p:Math.round(+m.protein||0)})});
   Object.entries(md).forEach(([d,items])=>{const ex=S.meals[d]?.items||[];const keep=ex.filter(a=>!items.some(b=>b.name===a.name));const all=[...keep,...items];S.meals[d]={items:all};pairs.push(['m_'+d,{t:'m',d,items:all}])});
   render();await saveMany(pairs);
@@ -723,7 +748,7 @@ async function ask(){
   sample=sample||await window.claude?.use?.('sample');
   if(!sample){st.textContent='The coach needs Claude, which is not available in this view.';st.className='status err';return}
   ctl?.abort();ctl=new AbortController();$('askb').disabled=true;st.textContent='Thinking…';out.style.display='block';out.textContent='';
-  const prompt=`You are a personal performance coach (not a doctor) for one person. Below is their own health data for the last 28 days as JSON: daily check-ins (sleep hours, water litres, energy and mood 1-5, pain areas with severity 0-10, symptoms), steps, food totals, and workouts from Strava (runs) and Liftoff (strength). "analysis" is a rule-based read of today.\n\nAnswer their question using only this data. Give the reasoning: name the specific days, sessions and numbers that explain it. Then give a clear recommendation for today. Keep it under 220 words, plain text, short paragraphs or dashes, no markdown headings. If they report chest pain, trouble breathing, fainting, a racing heart at rest, or numbness, tell them to stop and seek urgent medical care first. If data is missing, say what to log.\n\nDATA:\n${summary()}\n\nQUESTION: ${q}`;
+  const prompt=`You are a personal performance coach (not a doctor) for one person. Below is their own health data for the last 28 days as JSON: daily check-ins (sleep hours, water litres, energy and mood 1-5, pain areas with severity 0-10, symptoms), steps, food totals, and workouts from Strava (runs, and gym sessions synced from Hevy) and the person's own logs. "analysis" is a rule-based read of today.\n\nAnswer their question using only this data. Give the reasoning: name the specific days, sessions and numbers that explain it. Then give a clear recommendation for today. Keep it under 220 words, plain text, short paragraphs or dashes, no markdown headings. If they report chest pain, trouble breathing, fainting, a racing heart at rest, or numbness, tell them to stop and seek urgent medical care first. If data is missing, say what to log.\n\nDATA:\n${summary()}\n\nQUESTION: ${q}`;
   const r=await sample(prompt,{signal:ctl.signal,modelTier:'default',cache:false,onText:({text})=>{out.textContent=text}});
   out.textContent=r.text;st.textContent=demo?'Answered from the sample data.':'';
  }catch(err){if(err?.name==='AbortError'||err?.code==='cancelled')return;
@@ -733,7 +758,71 @@ async function ask(){
 
 fillCheckin(TODAY);
 boot();
+
+/* ---------- accounts (GitHub Pages version, Firebase) ---------- */
+const dlgEl=$('authdlg'),ast=$('auth-status');
+const openAuth=()=>{ast.textContent='';try{dlgEl.showModal()}catch{dlgEl.setAttribute('open','')}};
+const closeAuth=()=>{try{dlgEl.close()}catch{dlgEl.removeAttribute('open')}};
+$('auth-close').addEventListener('click',closeAuth);
+const authMsg=e=>{const c=e?.code||'';return c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')?'That email and password don\u2019t match an account.':c.includes('email-already')?'An account with that email already exists. Sign in instead.':c.includes('weak-password')?'Use a password of at least 6 characters.':c.includes('invalid-email')?'That email address doesn\u2019t look right.':c.includes('popup-closed')?'Google sign-in was closed before finishing.':c.includes('unauthorized-domain')?'This site isn\u2019t allowed in Firebase yet (Authentication, Settings, Authorized domains).':c.includes('network')?'No internet connection.':'Sign-in failed: '+(e?.message||c||'unknown error')};
+function wireAuth(api){
+ const go=async(fn,btn)=>{ast.className='status';ast.textContent='Working…';btn.disabled=true;try{await fn();ast.textContent='';closeAuth()}catch(e){ast.textContent=authMsg(e);ast.className='status err'}finally{btn.disabled=false}};
+ $('auth-google').addEventListener('click',e=>go(()=>api.google(),e.currentTarget));
+ const ep=()=>[$('auth-email').value.trim(),$('auth-pass').value];
+ $('auth-in').addEventListener('click',e=>go(()=>api.signIn(...ep()),e.currentTarget));
+ $('auth-up').addEventListener('click',e=>go(()=>api.signUp(...ep()),e.currentTarget));
+ $('auth-reset').addEventListener('click',async()=>{const em=$('auth-email').value.trim();if(!em){ast.textContent='Type your email first, then tap Forgot password.';ast.className='status err';return}try{await api.reset(em);ast.textContent='Check your email for a reset link.';ast.className='status'}catch(e){ast.textContent=authMsg(e);ast.className='status err'}});
+}
+function acctUI(user,api){
+ const a=$('acct');a.hidden=false;
+ if(user){a.innerHTML=`<span class="small">${esc(user.email||'Signed in')}</span> <button type="button" class="ghost" id="acct-out">Sign out</button>`;$('acct-out').addEventListener('click',()=>api.signOut())}
+ else{a.innerHTML='<button type="button" id="acct-in">Sign in</button>';$('acct-in').addEventListener('click',openAuth)}
+}
+async function onAuth(user,api){
+ acctUI(user,api);
+ if(user){
+  cloud={save:(id,o)=>api.save(user.uid,id,o)};
+  $('store-status').textContent='Saved to your account. Sign in on any device to see it.';
+  try{
+   const docs=await api.load(user.uid),have=new Set(docs.map(d=>d.id));
+   const loc=lsOK?loadLocal().filter(d=>!have.has(d.id)):[];
+   for(const d of loc){try{await api.save(user.uid,d.id,d.v);docs.push(d)}catch{}}
+   S={profile:{},checkins:{},workouts:{},steps:{},meals:{}};demo=!docs.length;if(demo)S=makeDemo();else ingest(docs);
+   fillProfile();fillCheckin(TODAY);render();
+   if(loc.length)$('store-status').textContent=`Saved to your account. Moved ${loc.length} entries from this browser into it.`;
+  }catch(e){$('store-status').textContent='Signed in, but could not load your data: '+(e?.message||'unknown error')}
+ }else{
+  cloud=null;$('store-status').textContent=lsOK?'Saved in this browser only. Sign in to save to your account.':'Sign in to save your data.';
+  const docs=lsOK?loadLocal():[];S=docs.length?{profile:{},checkins:{},workouts:{},steps:{},meals:{}}:makeDemo();demo=!docs.length;if(docs.length)ingest(docs);fillProfile();fillCheckin(TODAY);render();
+ }
+}
+window.addEventListener('vital-cloud',e=>{const api=e.detail;wireAuth(api);api.onChange(u=>onAuth(u,api))});
+window.vitalReady=true;window.dispatchEvent(new Event('vital-ready'));
 if(!window.claude&&'serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+<script type="module">
+if(!window.claude){
+ try{
+  const {FIREBASE_CONFIG:cfg}=await import('./firebase-config.js');
+  if(cfg&&cfg.apiKey){
+   const V='13.4.0',B=`https://www.gstatic.com/firebasejs/${V}/`;
+   const [{initializeApp},A,F]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+   const app=initializeApp(cfg),auth=A.getAuth(app),fs=F.getFirestore(app);
+   const api={
+    onChange:cb=>A.onAuthStateChanged(auth,cb),
+    google:async()=>{const p=new A.GoogleAuthProvider();try{await A.signInWithPopup(auth,p)}catch(e){if(/popup-blocked|operation-not-supported/.test(e.code||''))await A.signInWithRedirect(auth,p);else throw e}},
+    signIn:(e,p)=>A.signInWithEmailAndPassword(auth,e,p),
+    signUp:(e,p)=>A.createUserWithEmailAndPassword(auth,e,p),
+    reset:e=>A.sendPasswordResetEmail(auth,e),
+    signOut:()=>A.signOut(auth),
+    save:(uid,id,o)=>F.setDoc(F.doc(fs,'users',uid,'docs',id),o),
+    load:async uid=>(await F.getDocs(F.collection(fs,'users',uid,'docs'))).docs.map(d=>({id:d.id,v:d.data()}))
+   };
+   const fire=()=>window.dispatchEvent(new CustomEvent('vital-cloud',{detail:api}));
+   window.vitalReady?fire():window.addEventListener('vital-ready',fire,{once:true});
+  }
+ }catch(e){console.log('Accounts unavailable',e)}
 }
 </script>
 </body>
