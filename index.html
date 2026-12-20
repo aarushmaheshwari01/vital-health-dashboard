@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vital health dashboard</title>
 <meta name="claude:search" content="A personal health dashboard that brings workouts, runs, steps, food and a daily check-in of sleep, mood and pain into one page. It scores daily readiness and explains the likely reasons behind pain or feeling off, with a coach you can ask questions. Swiss style layout in black, white and signal red, similar to a Whoop or Ultrahuman recovery screen.">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vital">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
 <style>
@@ -89,6 +94,8 @@ button:disabled{opacity:.5;cursor:default}
 .file{position:relative;overflow:hidden;display:inline-flex}
 .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
 details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:32px}
+.exhead,.exrow{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) 44px;gap:6px;align-items:center}
+.exhead{font-size:13px;color:var(--grey)}.exrow{margin-bottom:6px}.exrow input{padding:8px}.exrow button{padding:0;min-width:44px;background:transparent;color:var(--grey);border:1px solid var(--line)}
 footer{border-top:3px solid var(--ink);padding:24px 0 48px;font-size:14px;color:var(--grey)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -128,6 +135,54 @@ footer{border-top:3px solid var(--ink);padding:24px 0 48px;font-size:14px;color:
   </form>
  </div>
 
+ <section id="log">
+  <div class="cols">
+   <div><details class="card" style="margin-top:0"><summary>Log a workout by hand</summary><p class="small muted" style="margin:6px 0 0">Log gym sessions in the free Hevy app with Strava sync on, and they arrive here when you tap Sync Strava. Use this form for anything else.</p>
+   <form id="addw">
+    <div class="row">
+     <div><label for="aw-date">Date</label><input type="date" id="aw-date"></div>
+     <div><label for="aw-kind">Type</label><select id="aw-kind"><option value="strength">Strength</option><option value="run">Run</option><option value="other">Other cardio / sport</option></select></div>
+     <div><label for="aw-min">Minutes</label><input type="number" id="aw-min" min="1" inputmode="numeric"></div>
+    </div>
+    <div class="row">
+     <div><label for="aw-name">Workout name</label><input type="text" id="aw-name" placeholder="Leg day" list="aw-names"></div>
+     <div id="kmbox" hidden><label for="aw-km">Distance (km)</label><input type="number" id="aw-km" min="0" step="0.1" inputmode="decimal"></div>
+    </div>
+    <datalist id="aw-names"></datalist>
+    <div id="exbox">
+     <label>Exercises</label>
+     <div class="exhead"><span>Exercise</span><span>Sets</span><span>Reps</span><span>Kg</span><span></span></div>
+     <div id="exrows"></div>
+     <datalist id="exlist"></datalist>
+     <div class="btns"><button type="button" class="ghost" id="ex-add">Add exercise</button><select id="aw-repeat" aria-label="Repeat a past workout" style="width:auto;flex:1"><option value="">Repeat a past workout…</option></select></div>
+    </div>
+    <div class="btns"><button type="submit">Save workout</button></div>
+    <div class="status" id="aw-status"></div>
+   </form></details></div>
+   <form class="card" id="addm">
+    <h3>Log a meal</h3>
+    <div class="btns" style="margin-top:12px">
+     <span class="file"><button type="button" tabindex="-1">Snap or upload a meal photo</button><input type="file" id="am-photo" accept="image/*" capture="environment" aria-label="Take or upload a photo of your meal"></span>
+    </div>
+    <img id="am-prev" alt="Your meal photo" hidden style="display:block;max-width:100%;max-height:220px;margin-top:12px;object-fit:cover">
+    <div class="status" id="am-status"></div>
+    <div class="row">
+     <div><label for="am-date">Date</label><input type="date" id="am-date"></div>
+     <div><label for="am-meal">Meal</label><select id="am-meal"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select></div>
+    </div>
+    <label for="am-name">What you ate</label><input type="text" id="am-name" placeholder="2 rotis, dal, paneer sabzi">
+    <div class="row">
+     <div><label for="am-kcal">Calories</label><input type="number" id="am-kcal" min="0" inputmode="numeric"></div>
+     <div><label for="am-p">Protein (g)</label><input type="number" id="am-p" min="0" inputmode="numeric"></div>
+     <div><label for="am-c">Carbs (g)</label><input type="number" id="am-c" min="0" inputmode="numeric"></div>
+     <div><label for="am-f">Fat (g)</label><input type="number" id="am-f" min="0" inputmode="numeric"></div>
+    </div>
+    <div class="btns"><button type="submit">Save meal</button></div>
+    <div class="status" id="am-save"></div>
+   </form>
+  </div>
+ </section>
+
  <section>
   <div class="kpis" id="kpis"></div>
  </section>
@@ -148,33 +203,10 @@ footer{border-top:3px solid var(--ink);padding:24px 0 48px;font-size:14px;color:
    <div>
     <div class="sh"><h2>Workouts</h2><span class="muted small" id="wk-sum"></span></div>
     <ul class="list" id="wlist"></ul>
-    <details><summary>Add a workout by hand</summary>
-     <form id="addw" class="card" style="margin-top:8px">
-      <div class="row">
-       <div><label for="aw-date">Date</label><input type="date" id="aw-date"></div>
-       <div><label for="aw-kind">Type</label><select id="aw-kind"><option value="strength">Strength</option><option value="run">Run</option><option value="other">Other</option></select></div>
-       <div><label for="aw-min">Minutes</label><input type="number" id="aw-min" min="1" inputmode="numeric"></div>
-       <div><label for="aw-km">Km (runs)</label><input type="number" id="aw-km" min="0" step="0.1" inputmode="decimal"></div>
-      </div>
-      <label for="aw-name">Name and exercises</label><input type="text" id="aw-name" placeholder="Leg day: squat 5x5 100kg, RDL 3x8 80kg">
-      <div class="btns"><button type="submit">Add workout</button></div>
-     </form>
-    </details>
    </div>
    <div>
     <div class="sh"><h2>Food</h2><span class="muted small" id="food-sum"></span></div>
     <div id="food"></div>
-    <details><summary>Add food by hand</summary>
-     <form id="addm" class="card" style="margin-top:8px">
-      <div class="row">
-       <div><label for="am-date">Date</label><input type="date" id="am-date"></div>
-       <div><label for="am-kcal">Calories</label><input type="number" id="am-kcal" min="0" inputmode="numeric"></div>
-       <div><label for="am-p">Protein (g)</label><input type="number" id="am-p" min="0" inputmode="numeric"></div>
-      </div>
-      <label for="am-name">What you ate</label><input type="text" id="am-name" placeholder="Chicken rice bowl">
-      <div class="btns"><button type="submit">Add food</button></div>
-     </form>
-    </details>
    </div>
   </div>
  </section>
@@ -193,13 +225,13 @@ footer{border-top:3px solid var(--ink);padding:24px 0 48px;font-size:14px;color:
   <div class="sources">
    <div class="src">
     <h3>Strava</h3>
-    <p class="small muted">Runs, rides and walks, pulled live from your Strava account through Claude's Strava connector.</p>
+    <p class="small muted">Runs, plus gym sessions you log in Hevy with Strava sync on, pulled from your Strava account through Claude's Strava connector.</p>
     <div class="btns"><button type="button" id="strava-sync">Sync Strava</button></div>
     <div class="status" id="strava-status"></div>
    </div>
    <div class="src">
-    <h3>Liftoff</h3>
-    <p class="small muted">Liftoff has no public connection, so bring it in one of two ways.</p>
+    <h3>Import from another app</h3>
+    <p class="small muted">Only if you used a workout or food app before, such as Liftoff.</p>
     <ol><li>Screenshots of your workout log or food diary. Claude reads them.</li><li>Or a CSV export, if your Liftoff version offers one.</li></ol>
     <div class="btns">
      <span class="file"><button type="button" tabindex="-1">Upload screenshots</button><input type="file" id="lo-img" accept="image/png,image/jpeg,image/webp" multiple aria-label="Upload Liftoff screenshots"></span>
@@ -389,7 +421,7 @@ function render(){
  $('reasons').innerHTML=A.reasons.map(([t,x])=>`<li><span class="dot ${t}"></span><span>${esc(x)}</span></li>`).join('')||'<li class="muted">Log sleep, energy, mood and any pain to see the reasons behind your score.</li>';
  $('flag').innerHTML=A.flag?`<div class="alert" role="alert"><strong>Warning.</strong> ${esc(A.flag)}</div>`:'';
  $('patterns').innerHTML=A.patterns.map(p=>`<div class="pat${p.bad?' bad':''}"><h3>${esc(p.title)}</h3><p>${esc(p.body)}</p>${p.items.length?'<ul>'+p.items.map(i=>`<li>${esc(i)}</li>`).join('')+'</ul>':''}${p.foot?`<p class="small muted">${esc(p.foot)}</p>`:''}</div>`).join('')||'<p class="muted">Patterns appear once you have a few days of check-ins and workouts.</p>';
- kpis();chart();lists();
+ kpis();chart();lists();refreshPickers();
 }
 function kpis(){
  const y=addD(TODAY,-1),st=S.steps[TODAY]?.steps,sty=S.steps[y]?.steps;
@@ -404,7 +436,7 @@ function kpis(){
   {v:a7||'0',l:'Training min, 7 days',d:ch(a7,p7,' min')||'No training logged'},
   {v:r1(km7),l:'Km run, 7 days',d:ch(km7,kmp,' km')||'Sync Strava'},
   {v:sl.length?r1(avg(sl)):'–',l:'Avg sleep, 7 days',d:sl.length?`${sl.filter(x=>x<6.5).length} short nights`:'Add in check-in'},
-  {v:inY.kcal?inY.kcal.toLocaleString():'–',l:'Kcal eaten yesterday',d:inY.kcal?`about ${bY.toLocaleString()} burned, ${Math.round(inY.p)} g protein`:'Import Liftoff food'}
+  {v:inY.kcal?inY.kcal.toLocaleString():'–',l:'Kcal eaten yesterday',d:inY.kcal?`about ${bY.toLocaleString()} burned, ${Math.round(inY.p)} g protein`:'Log a meal above'}
  ];
  $('kpis').innerHTML=T.map(t=>`<div class="kpi"><div class="v">${esc(t.v)}</div><div class="l">${esc(t.l)}</div><div class="d">${t.d}</div></div>`).join('');
 }
@@ -431,10 +463,10 @@ function chart(){
 const ro=new ResizeObserver(()=>chart());ro.observe(svg);
 function lists(){
  const ws=W().sort((a,b)=>b.date.localeCompare(a.date)||0).slice(0,12);
- $('wlist').innerHTML=ws.map(w=>`<li><span class="date">${esc(fmtD(w.date))}</span><span><b>${esc(w.name||'Workout')}</b><br><span class="sub">${esc(w.ex||'')}${w.kind==='run'?esc(`${w.km?r1(+w.km)+' km · ':''}${w.km&&w.min?paceOf(w)+' /km · ':''}${w.hr?Math.round(w.hr)+' bpm':''}`):''}</span></span><span><span class="tag${w.kind==='run'?' run':''}">${esc(w.min?w.min+' min':w.kind)}</span></span></li>`).join('')||'<li class="muted" style="display:block">No workouts yet. Sync Strava or import Liftoff below.</li>';
+ $('wlist').innerHTML=ws.map(w=>`<li><span class="date">${esc(fmtD(w.date))}</span><span><b>${esc(w.name||'Workout')}</b><br><span class="sub">${esc(w.ex||'')}${w.kind==='run'?esc(`${w.km?r1(+w.km)+' km · ':''}${w.km&&w.min?paceOf(w)+' /km · ':''}${w.hr?Math.round(w.hr)+' bpm':''}`):''}</span></span><span><span class="tag${w.kind==='run'?' run':''}">${esc(w.min?w.min+' min':w.kind)}</span></span></li>`).join('')||'<li class="muted" style="display:block">No workouts yet. Log one above or sync Strava.</li>';
  const n7=W().filter(w=>w.date>addD(TODAY,-7)).length;$('wk-sum').textContent=n7?`${n7} sessions this week`:'';
  const tg=+S.profile.kcal||2200,days=[...Array(7)].map((_,i)=>addD(TODAY,-i)).filter(d=>S.meals[d]?.items?.length);
- $('food').innerHTML=days.length?days.map(d=>{const t=intake(d),pc=Math.min(100,t.kcal/tg*100);return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(d===TODAY?'Today':fmtD(d))}</b><span>${t.kcal.toLocaleString()} kcal · ${Math.round(t.p)} g protein</span></div><div class="bar"><i class="${t.kcal>tg?'over':''}" style="width:${pc}%"></i></div><div class="sub small muted" style="margin-top:4px">${esc(S.meals[d].items.map(m=>m.name).join(', '))}</div></div>`}).join(''):'<p class="muted">No food logged this week. Import your Liftoff food diary below.</p>';
+ $('food').innerHTML=days.length?days.map(d=>{const t=intake(d),pc=Math.min(100,t.kcal/tg*100);return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(d===TODAY?'Today':fmtD(d))}</b><span>${t.kcal.toLocaleString()} kcal · ${Math.round(t.p)} g protein</span></div><div class="bar"><i class="${t.kcal>tg?'over':''}" style="width:${pc}%"></i></div><div class="sub small muted" style="margin-top:4px">${esc(S.meals[d].items.map(m=>(m.meal?m.meal+': ':'')+m.name+(m.kcal?' ('+m.kcal+')':'')).join(' · '))}</div></div>`}).join(''):'<p class="muted">No food logged this week. Snap your next meal above.</p>';
  $('food-sum').textContent=`Target ${tg.toLocaleString()} kcal`;
 }
 const paceOf=w=>{const p=w.min/w.km;return Math.floor(p)+':'+pad(Math.round((p%1)*60))};
@@ -469,17 +501,65 @@ $('ci').addEventListener('submit',async e=>{e.preventDefault();
 });
 
 /* ---------- manual adds ---------- */
-$('aw-date').value=TODAY;$('am-date').value=TODAY;
+$('aw-date').value=TODAY;$('am-date').value=TODAY;$('aw-date').max=TODAY;$('am-date').max=TODAY;
+const COMMON=['Squat','Deadlift','Romanian deadlift','Bench press','Incline bench press','Overhead press','Barbell row','Pull-up','Lat pulldown','Seated row','Leg press','Lunges','Leg curl','Leg extension','Calf raise','Hip thrust','Dumbbell press','Lateral raise','Bicep curl','Tricep pushdown','Dips','Push-up','Plank','Face pull'];
+let exN=0;
+function exRow(x={}){const i=exN++;const d=document.createElement('div');d.className='exrow';d.id='exr-'+i;
+ d.innerHTML=`<input type="text" id="exn-${i}" list="exlist" aria-label="Exercise" placeholder="Squat"><input type="number" id="exs-${i}" min="1" inputmode="numeric" aria-label="Sets"><input type="number" id="exp-${i}" min="1" inputmode="numeric" aria-label="Reps"><input type="number" id="exk-${i}" min="0" step="0.5" inputmode="decimal" aria-label="Kg"><button type="button" aria-label="Remove exercise">✕</button>`;
+ $('exrows').appendChild(d);$('exn-'+i).value=x.name||'';$('exs-'+i).value=x.sets||'';$('exp-'+i).value=x.reps||'';$('exk-'+i).value=x.kg||'';
+ d.querySelector('button').addEventListener('click',()=>{d.remove();if(!$('exrows').children.length)exRow()});return d}
+function resetEx(list){$('exrows').innerHTML='';(list&&list.length?list:[{},{},{}]).forEach(exRow)}
+function readEx(){return[...$('exrows').children].map(r=>{const [n,s,p,k]=r.querySelectorAll('input');return{name:n.value.trim(),sets:+s.value||0,reps:+p.value||0,kg:+k.value||0}}).filter(x=>x.name)}
+const exStr=l=>l.map(x=>`${x.name} ${x.sets||'?'}x${x.reps||'?'}${x.kg?' '+x.kg+'kg':''}`).join(', ');
+function refreshPickers(){
+ const names=[...new Set([...W().map(w=>w.exs||[]).flat().map(x=>x.name),...COMMON])];
+ $('exlist').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
+ const past=W().filter(w=>w.exs?.length).sort((a,b)=>b.date.localeCompare(a.date)),seen=new Set(),opts=[];
+ past.forEach(w=>{if(!seen.has(w.name)){seen.add(w.name);opts.push(w)}});
+ $('aw-names').innerHTML=opts.map(w=>`<option value="${esc(w.name)}">`).join('');
+ $('aw-repeat').innerHTML='<option value="">Repeat a past workout…</option>'+opts.slice(0,15).map((w,i)=>`<option value="${i}">${esc(w.name)} (${esc(fmtD(w.date))})</option>`).join('');
+ $('aw-repeat').onchange=e=>{const w=opts[+e.target.value];if(!w)return;$('aw-name').value=w.name;$('aw-min').value=w.min||'';$('aw-kind').value=w.kind;kindUI();resetEx(w.exs);e.target.value=''};
+}
+function kindUI(){const k=$('aw-kind').value;$('kmbox').hidden=k!=='run';$('exbox').hidden=k!=='strength'}
+$('aw-kind').addEventListener('change',kindUI);
+$('ex-add').addEventListener('click',()=>exRow().querySelector('input').focus());
+resetEx();kindUI();
 $('addw').addEventListener('submit',async e=>{e.preventDefault();
- const nm=$('aw-name').value.trim();if(!nm&&!$('aw-min').value)return;
- const [name,...rest]=nm.split(':');
- const w={date:$('aw-date').value||TODAY,kind:$('aw-kind').value,name:(name||'Workout').trim(),ex:rest.join(':').trim(),min:+$('aw-min').value||0,km:+$('aw-km').value||0,src:'manual'};
- const id='m'+Date.now();leaveDemo();S.workouts[id]=w;render();await save('w_'+id,{t:'w',...w});e.target.reset();$('aw-date').value=TODAY;
+ const kind=$('aw-kind').value,exs=kind==='strength'?readEx():[],st=$('aw-status');
+ if(!exs.length&&!$('aw-min').value&&!$('aw-km').value){st.textContent='Add at least one exercise, or the minutes.';st.className='status err';return}
+ let min=+$('aw-min').value||0;if(!min&&exs.length)min=Math.max(20,exs.reduce((a,x)=>a+(x.sets||3),0)*3);
+ const w={date:$('aw-date').value||TODAY,kind,name:$('aw-name').value.trim()||(kind==='run'?'Run':kind==='strength'?'Workout':'Cardio'),ex:exStr(exs),exs,min,km:kind==='run'?(+$('aw-km').value||0):0,src:'log'};
+ const id='m'+Date.now();leaveDemo();S.workouts[id]=w;render();const ok=await save('w_'+id,{t:'w',...w});
+ st.textContent=ok?`Saved ${w.name}.`:'Shown, but not saved: storage is not available here.';st.className='status'+(ok?'':' err');
+ $('aw-name').value='';$('aw-min').value='';$('aw-km').value='';resetEx();
+});
+function guessMeal(){const h=new Date().getHours();return h<11?'Breakfast':h<16?'Lunch':h<19?'Snack':'Dinner'}
+$('am-meal').value=guessMeal();
+async function shrink(file){try{const bm=await createImageBitmap(file);const s=Math.min(1,1024/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',0.85))}catch{return file}}
+let prevURL=null;
+$('am-photo').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const st=$('am-status');st.className='status';
+ if(prevURL)URL.revokeObjectURL(prevURL);prevURL=URL.createObjectURL(f);$('am-prev').src=prevURL;$('am-prev').hidden=false;
+ try{
+  sample=sample||await window.claude?.use?.('sample');
+  if(!sample){st.textContent='Photo estimates work in the Claude version of this dashboard. Type the meal below instead.';return}
+  const lim=await sample.limits();if(!lim.images){st.textContent='Photo reading is not available here. Type the meal below.';return}
+  st.textContent='Claude is looking at your meal…';
+  const img=await shrink(f);
+  const r=await sample.json(`This is a photo of a meal the person is about to eat or just ate. They are likely in India, so recognise Indian dishes (roti, dal, sabzi, rice, paneer, idli, dosa, poha, biryani and so on) as well as others. Identify each item and estimate the portion from the plate, then estimate totals. Return JSON only: {"name":"short description, e.g. 2 rotis, dal, paneer sabzi","items":[{"name":"","portion":"","kcal":0,"protein":0}],"kcal":0,"protein":0,"carbs":0,"fat":0,"confidence":"high|medium|low","note":"one short sentence, e.g. what would change the estimate"}. Numbers are grams except kcal. If the photo is not food, return {"name":"","kcal":0,"note":"Not a meal"}.`,{images:[img],modelTier:'default'});
+  if(!r||!r.name){st.textContent=r?.note||'Claude could not recognise a meal in that photo.';st.className='status err';return}
+  $('am-name').value=String(r.name).slice(0,120);$('am-kcal').value=Math.round(+r.kcal||0)||'';$('am-p').value=Math.round(+r.protein||0)||'';$('am-c').value=Math.round(+r.carbs||0)||'';$('am-f').value=Math.round(+r.fat||0)||'';
+  const its=(r.items||[]).map(i=>`${i.name}${i.portion?' ('+i.portion+')':''} ~${Math.round(+i.kcal||0)} kcal`).join(', ');
+  st.textContent=`Estimate (${r.confidence||'medium'} confidence): ${its}. ${r.note||''} Fix anything that's off, then save.`;
+ }catch(err){st.textContent=err?.code==='not_granted'?'Claude access was not allowed for this page. Type the meal below.':err?.code==='rate_limited'?'Too many requests. Try again in a minute.':'Could not read the photo: '+(err?.message||'unknown error');st.className='status err'}
+ e.target.value='';
 });
 $('addm').addEventListener('submit',async e=>{e.preventDefault();
- const nm=$('am-name').value.trim();if(!nm)return;const d=$('am-date').value||TODAY;
- leaveDemo();const day=S.meals[d]||{items:[]};day.items=[...day.items,{name:nm,kcal:+$('am-kcal').value||0,p:+$('am-p').value||0}];S.meals[d]=day;render();
- await save('m_'+d,{t:'m',d,items:day.items});e.target.reset();$('am-date').value=TODAY;
+ const nm=$('am-name').value.trim(),st=$('am-save');if(!nm){st.textContent='Say what you ate, or snap a photo.';st.className='status err';return}
+ const d=$('am-date').value||TODAY;leaveDemo();const day=S.meals[d]||{items:[]};
+ day.items=[...day.items,{name:nm,meal:$('am-meal').value,kcal:+$('am-kcal').value||0,p:+$('am-p').value||0,c:+$('am-c').value||0,f:+$('am-f').value||0}];S.meals[d]=day;render();
+ const ok=await save('m_'+d,{t:'m',d,items:day.items});
+ st.textContent=ok?`Saved to ${$('am-meal').value.toLowerCase()}.`:'Shown, but not saved: storage is not available here.';st.className='status'+(ok?'':' err');
+ ['am-name','am-kcal','am-p','am-c','am-f'].forEach(i=>$(i).value='');$('am-prev').hidden=true;$('am-status').textContent='';$('am-meal').value=guessMeal();
 });
 $('prof').addEventListener('submit',async e=>{e.preventDefault();
  leaveDemo();S.profile={wt:+$('p-wt').value||null,kcal:+$('p-kcal').value||null,goal:$('p-goal').value.trim()};render();
@@ -494,6 +574,7 @@ function standalone(){
  const off=(id,msg)=>{const el=$(id);if(el){el.textContent=msg;el.className='status'}};
  $('strava-sync').disabled=true;off('strava-status','Strava sync works in the Claude version of this dashboard. Here, add runs by hand.');
  $('lo-img').disabled=true;$('lo-img').parentElement.style.opacity=.5;off('lo-status','Reading screenshots works in the Claude version. CSV upload works here.');
+ off('am-status','Photo estimates work in the Claude version. Type the meal and numbers here.');
  $('askb').disabled=true;document.querySelectorAll('#presets button').forEach(b=>b.disabled=true);off('ask-status','The coach works in the Claude version of this dashboard.');
  const docs=lsOK?loadLocal():[];
  if(docs.length){demo=false;S={profile:{},checkins:{},workouts:{},steps:{},meals:{}};ingest(docs);fillProfile();fillCheckin(TODAY);render()}
@@ -614,8 +695,9 @@ $('strava-sync').addEventListener('click',async()=>{const st=$('strava-status'),
    const t=String(a.sport_type||a.type||'').toLowerCase();
    const km=+a.distance>300?(+a.distance)/1000:(+a.distance_km||+a.distance||0);
    const sec=+a.moving_time||+a.elapsed_time||0;
-   const v={date:d,kind:/run/.test(t)?'run':'other',name:String(a.name||a.sport_type||'Activity').slice(0,80),min:Math.round(sec/60)||+a.moving_time_minutes||0,km:r1(km),hr:+a.average_heartrate||null,kj:+a.kilojoules||null,elev:+a.total_elevation_gain||null,src:'strava'};
-   if(!/run/.test(t))v.ex=(a.sport_type||a.type||'')+(km?` · ${r1(km)} km`:'');
+   const lift=/weight|workout|crossfit|strength|hiit/.test(t);
+   const v={date:d,kind:/run/.test(t)?'run':lift?'strength':'other',name:String(a.name||a.sport_type||'Activity').slice(0,80),min:Math.round(sec/60)||+a.moving_time_minutes||0,km:r1(km),hr:+a.average_heartrate||null,kj:+a.kilojoules||null,elev:+a.total_elevation_gain||null,src:'strava'};
+   if(!/run/.test(t))v.ex=(a.description?String(a.description).replace(/\s+/g,' ').slice(0,300):(a.sport_type||a.type||''))+(km?` · ${r1(km)} km`:'');
    const id='st'+(a.id??(d+v.name).replace(/[^a-z0-9]/gi,''));S.workouts[id]=v;pairs.push(['w_'+id,{t:'w',...v}])});
   render();const n=await saveMany(pairs,t=>st.textContent=t);
   st.textContent=`Synced ${pairs.length} Strava activities${n<pairs.length?` (${n} saved)`:''}.`;
@@ -651,6 +733,7 @@ async function ask(){
 
 fillCheckin(TODAY);
 boot();
+if(!window.claude&&'serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>
 </body>
