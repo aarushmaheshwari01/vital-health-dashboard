@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vital health dashboard</title>
+<meta name="claude:search" content="A personal health dashboard that brings workouts, runs, steps, food and a daily check-in of sleep, mood and pain into one page. It scores daily readiness and explains the likely reasons behind pain or feeling off, with a coach you can ask questions. Swiss style layout in black, white and signal red, similar to a Whoop or Ultrahuman recovery screen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--grey:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e3e3e3,#2a2a2a);--soft:light-dark(#f4f4f4,#181818);--red:#e4002b;--ok:light-dark(#111,#f2f2f2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+h1,h2,h3{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:18px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+header{border-top:8px solid var(--ink)}
+.top{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between;padding:20px 0 12px}
+.brand{font-stretch:125%;font-weight:900;font-size:22px}.brand b{color:var(--red)}
+.muted{color:var(--grey)}.small{font-size:14px}
+.banner{background:var(--red);color:#fff;padding:10px 0;font-size:15px}
+.banner .wrap{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.banner button{background:#fff;color:#111;border:0}
+section{padding:36px 0;border-top:1px solid var(--line)}
+.sh{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;justify-content:space-between;margin-bottom:20px}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);padding-top:16px;border-top:3px solid var(--ink)}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.score{display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap}
+.num{font-stretch:112%;font-weight:900;font-size:clamp(96px,16vw,168px);line-height:.85;letter-spacing:-.03em}
+.num.bad{color:var(--red)}
+.slabel{font-size:20px;font-weight:700;padding-bottom:10px}
+.reasons{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:10px}
+.reasons li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;align-items:start}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:8px;background:var(--grey)}
+.dot.bad{background:var(--red)}.dot.good{background:var(--ink)}.dot.warn{background:transparent;border:2px solid var(--red)}
+.alert{border:3px solid var(--red);padding:14px 16px;margin-top:20px;font-weight:600}
+.alert strong{color:var(--red)}
+form.card,.card{background:var(--soft);padding:20px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+input,select,textarea,button{font:inherit;font-size:16px}
+input[type=number],input[type=text],input[type=date],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:0;min-height:44px}
+textarea{min-height:72px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+button{min-height:44px;padding:8px 18px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px;user-select:none}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.red:has(input:checked){background:var(--red);border-color:var(--red);color:#fff}
+.chip:has(input:focus-visible){outline:3px solid var(--red)}
+.scale{display:flex;gap:4px}.scale .chip{flex:1;justify-content:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;border-top:3px solid var(--ink)}
+.kpi{padding:16px 16px 20px 0;border-bottom:1px solid var(--line)}
+.kpi .v{font-stretch:112%;font-weight:900;font-size:clamp(36px,4.5vw,52px);line-height:1}
+.kpi .l{font-weight:700;margin-top:6px}.kpi .d{font-size:14px;color:var(--grey)}
+.kpi .d b{color:var(--red);font-weight:700}
+#chart{width:100%;height:300px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.patterns{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.pat{border-top:3px solid var(--ink);padding-top:12px}
+.pat.bad{border-color:var(--red)}
+.pat p{margin:8px 0 0}
+.pat ul{margin:8px 0 0;padding-left:18px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.list{list-style:none;padding:0;margin:0}
+.list li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.list .date{font-size:14px;color:var(--grey)}
+.list .tag{font-size:13px;font-weight:700;padding:2px 8px;border:1px solid var(--ink)}
+.list .tag.run{background:var(--red);border-color:var(--red);color:#fff}
+.list .sub{font-size:14px;color:var(--grey)}
+.bar{height:10px;background:var(--line);margin-top:6px}.bar i{display:block;height:100%;background:var(--ink)}.bar i.over{background:var(--red)}
+.coach-out{white-space:pre-wrap;margin-top:16px;padding:16px;border-left:3px solid var(--red);background:var(--soft);display:none}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.presets button{font-weight:500;font-size:14px;min-height:40px;padding:6px 12px}
+.sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.src{border-top:3px solid var(--ink);padding-top:12px}
+.src ol{padding-left:20px;font-size:14px;color:var(--grey)}
+.status{font-size:14px;margin-top:8px;min-height:1.4em}
+.status.err{color:var(--red)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.file{position:relative;overflow:hidden;display:inline-flex}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+details{margin-top:12px}summary{cursor:pointer;font-weight:700;min-height:32px}
+footer{border-top:3px solid var(--ink);padding:24px 0 48px;font-size:14px;color:var(--grey)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap top">
+  <div class="brand">Vital<b>.</b></div>
+  <div class="muted small" id="today">Today</div>
+ </div>
+</header>
+<div class="banner" id="demo" hidden><div class="wrap"><span>You're looking at sample data. Connect Strava or import Liftoff and Google Fit below and your own numbers replace it.</span><a href="#sources" style="color:#fff;font-weight:700">Connect your apps</a></div></div>
+
+<main class="wrap">
+ <div class="hero" id="readiness">
+  <div>
+   <div class="muted small" style="margin-bottom:8px">Readiness today</div>
+   <div class="score"><div class="num" id="score">–</div><div class="slabel" id="slabel">Do today's check-in to get a score</div></div>
+   <ul class="reasons" id="reasons"></ul>
+   <div id="flag"></div>
+  </div>
+  <form class="card" id="ci">
+   <h3>Daily check-in</h3>
+   <div class="row">
+    <div><label for="ci-date">Date</label><input type="date" id="ci-date"></div>
+    <div><label for="ci-sleep">Sleep (hours)</label><input type="number" id="ci-sleep" min="0" max="16" step="0.25" inputmode="decimal"></div>
+    <div><label for="ci-water">Water (litres)</label><input type="number" id="ci-water" min="0" max="10" step="0.25" inputmode="decimal"></div>
+   </div>
+   <label>Energy</label><div class="scale" id="ci-energy"></div>
+   <label>Mood</label><div class="scale" id="ci-mood"></div>
+   <label>Any pain?</label><div class="chips" id="ci-pain"></div>
+   <div id="sevbox" hidden><label for="ci-sev">Pain level <span id="sevv">4</span>/10</label><input type="range" id="ci-sev" min="1" max="10" value="4"></div>
+   <label>Feeling off?</label><div class="chips" id="ci-sym"></div>
+   <label for="ci-note">Notes</label><textarea id="ci-note" placeholder="Sharp pain on stairs, felt dizzy after lunch…"></textarea>
+   <div class="btns"><button type="submit" id="ci-save">Save check-in</button></div>
+   <div class="status" id="ci-status"></div>
+  </form>
+ </div>
+
+ <section>
+  <div class="kpis" id="kpis"></div>
+ </section>
+
+ <section>
+  <div class="sh"><h2 id="chart-title">Last 28 days</h2><span class="muted small">Training minutes per day, steps, and the days you logged pain</span></div>
+  <svg id="chart" role="img" aria-label="28 day chart of training, steps and pain"></svg>
+  <div class="legend"><span><i style="background:var(--ink)"></i>Strength</span><span><i style="background:var(--red)"></i>Run</span><span><i style="background:var(--grey);height:3px;vertical-align:3px"></i>Steps</span><span><i style="background:var(--red);border-radius:50%"></i>Pain logged</span></div>
+ </section>
+
+ <section>
+  <div class="sh"><h2>Why you feel this way</h2><span class="muted small">Patterns found in your own data</span></div>
+  <div class="patterns" id="patterns"></div>
+ </section>
+
+ <section>
+  <div class="cols">
+   <div>
+    <div class="sh"><h2>Workouts</h2><span class="muted small" id="wk-sum"></span></div>
+    <ul class="list" id="wlist"></ul>
+    <details><summary>Add a workout by hand</summary>
+     <form id="addw" class="card" style="margin-top:8px">
+      <div class="row">
+       <div><label for="aw-date">Date</label><input type="date" id="aw-date"></div>
+       <div><label for="aw-kind">Type</label><select id="aw-kind"><option value="strength">Strength</option><option value="run">Run</option><option value="other">Other</option></select></div>
+       <div><label for="aw-min">Minutes</label><input type="number" id="aw-min" min="1" inputmode="numeric"></div>
+       <div><label for="aw-km">Km (runs)</label><input type="number" id="aw-km" min="0" step="0.1" inputmode="decimal"></div>
+      </div>
+      <label for="aw-name">Name and exercises</label><input type="text" id="aw-name" placeholder="Leg day: squat 5x5 100kg, RDL 3x8 80kg">
+      <div class="btns"><button type="submit">Add workout</button></div>
+     </form>
+    </details>
+   </div>
+   <div>
+    <div class="sh"><h2>Food</h2><span class="muted small" id="food-sum"></span></div>
+    <div id="food"></div>
+    <details><summary>Add food by hand</summary>
+     <form id="addm" class="card" style="margin-top:8px">
+      <div class="row">
+       <div><label for="am-date">Date</label><input type="date" id="am-date"></div>
+       <div><label for="am-kcal">Calories</label><input type="number" id="am-kcal" min="0" inputmode="numeric"></div>
+       <div><label for="am-p">Protein (g)</label><input type="number" id="am-p" min="0" inputmode="numeric"></div>
+      </div>
+      <label for="am-name">What you ate</label><input type="text" id="am-name" placeholder="Chicken rice bowl">
+      <div class="btns"><button type="submit">Add food</button></div>
+     </form>
+    </details>
+   </div>
+  </div>
+ </section>
+
+ <section id="coach">
+  <div class="sh"><h2>Ask your coach</h2><span class="muted small">Claude reads your last 28 days and answers. A coach, not a doctor.</span></div>
+  <div class="presets" id="presets"></div>
+  <form id="askf"><label for="ask" class="muted">Your question</label><textarea id="ask" placeholder="Why does my knee hurt today?"></textarea>
+   <div class="btns"><button type="submit" id="askb">Ask</button></div></form>
+  <div class="status" id="ask-status"></div>
+  <div class="coach-out" id="answer"></div>
+ </section>
+
+ <section id="sources">
+  <div class="sh"><h2>Your apps</h2><span class="muted small" id="store-status">Connecting storage…</span></div>
+  <div class="sources">
+   <div class="src">
+    <h3>Strava</h3>
+    <p class="small muted">Runs, rides and walks, pulled live from your Strava account through Claude's Strava connector.</p>
+    <div class="btns"><button type="button" id="strava-sync">Sync Strava</button></div>
+    <div class="status" id="strava-status"></div>
+   </div>
+   <div class="src">
+    <h3>Liftoff</h3>
+    <p class="small muted">Liftoff has no public connection, so bring it in one of two ways.</p>
+    <ol><li>Screenshots of your workout log or food diary. Claude reads them.</li><li>Or a CSV export, if your Liftoff version offers one.</li></ol>
+    <div class="btns">
+     <span class="file"><button type="button" tabindex="-1">Upload screenshots</button><input type="file" id="lo-img" accept="image/png,image/jpeg,image/webp" multiple aria-label="Upload Liftoff screenshots"></span>
+     <span class="file"><button type="button" class="ghost" tabindex="-1">Upload CSV</button><input type="file" id="lo-csv" accept=".csv,text/csv" aria-label="Upload Liftoff CSV"></span>
+    </div>
+    <div class="status" id="lo-status"></div>
+   </div>
+   <div class="src">
+    <h3>Google Fit</h3>
+    <p class="small muted">Google Fit closes at the end of 2026, so export your history now.</p>
+    <ol><li>Open takeout.google.com and select only Fit.</li><li>Unzip it and find <b>Daily activity metrics.csv</b>.</li><li>Upload that file here.</li></ol>
+    <div class="btns"><span class="file"><button type="button" tabindex="-1">Upload Fit CSV</button><input type="file" id="gf-csv" accept=".csv,text/csv" aria-label="Upload Google Fit daily metrics CSV"></span></div>
+    <a class="small" href="https://takeout.google.com/">Open Google Takeout</a>
+    <div class="status" id="gf-status"></div>
+   </div>
+   <div class="src">
+    <h3>About you</h3>
+    <form id="prof">
+     <div class="row">
+      <div><label for="p-wt">Weight (kg)</label><input type="number" id="p-wt" min="30" max="250" step="0.1" inputmode="decimal"></div>
+      <div><label for="p-kcal">Calorie target</label><input type="number" id="p-kcal" min="1000" max="6000" inputmode="numeric"></div>
+     </div>
+     <label for="p-goal">Goal</label><input type="text" id="p-goal" placeholder="Lose fat to 12%, run a half marathon">
+     <div class="btns"><button type="submit">Save</button></div>
+     <div class="status" id="p-status"></div>
+    </form>
+   </div>
+  </div>
+ </section>
+</main>
+<footer><div class="wrap">Vital explains patterns in your own logs. It is not medical advice. Chest pain, trouble breathing, fainting or sudden numbness need urgent care: in India call 112, elsewhere your local emergency number.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ld=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ld(d)};
+const TODAY=ld(new Date());
+const fmtD=s=>pd(s).toLocaleDateString(undefined,{day:'numeric',month:'short'});
+const r1=x=>Math.round(x*10)/10;
+const PAIN=['Knee','Shin','Calf / Achilles','Foot / ankle','Hip','Hamstring','Quads','Lower back','Upper back','Neck','Shoulder','Elbow','Wrist','Chest','Head'];
+const SYM=['Tired','Dizzy','Headache','Nauseous','Bloated','Anxious','Low mood','Sore all over','Breathless','Chest tightness','Racing heart'];
+const RED=['Breathless','Chest tightness','Racing heart'];
+const MAP={
+ 'Knee':{kw:/squat|lunge|leg press|jump|extension|step.?up|pistol/i,run:true,why:'Knees take the load when running volume jumps or after heavy squats and lunges.'},
+ 'Shin':{kw:/jump|skip|plyo/i,run:true,why:'Shin pain usually tracks a fast rise in running distance or hard surfaces.'},
+ 'Calf / Achilles':{kw:/calf|jump|skip/i,run:true,why:'Calves and the Achilles get overloaded by more running, hills and speed work.'},
+ 'Foot / ankle':{kw:/jump|skip|plyo/i,run:true,why:'Feet react to more running mileage, worn shoes and sudden pace changes.'},
+ 'Hip':{kw:/squat|deadlift|lunge|hip thrust|rdl/i,run:true,why:'Hips get tight from heavy lower body work and long runs.'},
+ 'Hamstring':{kw:/rdl|deadlift|leg curl|good morning|sprint/i,run:true,why:'Hamstrings strain from deadlift variations and fast running.'},
+ 'Quads':{kw:/squat|lunge|leg press|extension/i,run:true,why:'Quads get sore after squats, lunges and downhill running.'},
+ 'Lower back':{kw:/deadlift|squat|row|good morning|rdl|clean|swing/i,run:false,why:'The lower back works hard in deadlifts, squats and rows, more so when tired.'},
+ 'Upper back':{kw:/row|pull|deadlift|shrug|lat/i,run:false,why:'Upper back soreness follows pulling and rowing work.'},
+ 'Neck':{kw:/shrug|deadlift|overhead|press|row/i,run:false,why:'The neck tightens with shrugs, heavy pulls, and poor sleep posture.'},
+ 'Shoulder':{kw:/bench|press|ohp|dip|fly|lateral|push.?up|pull/i,run:false,why:'Shoulders take the strain in pressing, dips and flyes.'},
+ 'Elbow':{kw:/curl|extension|pushdown|skull|pull|chin|bench|dip/i,run:false,why:'Elbows react to lots of curls, tricep work and pull-ups.'},
+ 'Wrist':{kw:/curl|bench|press|push.?up|front squat|clean/i,run:false,why:'Wrists strain under heavy pressing and front-rack positions.'},
+ 'Chest':{kw:/bench|fly|dip|push.?up|press/i,run:false,why:'Chest muscle soreness follows bench, dips and push-ups.'},
+ 'Head':{kw:/$^/,run:false,why:'Headaches often come from low water, short sleep, skipped meals or straining on heavy lifts.'}
+};
+
+/* ---------- state ---------- */
+let S={profile:{},checkins:{},workouts:{},steps:{},meals:{}};
+let demo=false,db=null,uid=null,base=null,sample=null,mcp=null;
+
+/* ---------- demo data (shown only until real data exists, never saved) ---------- */
+function makeDemo(){
+ const D={profile:{wt:74,kcal:2200,goal:'Lose fat to 14% and run a 10K under 50 min'},checkins:{},workouts:{},steps:{},meals:{}};
+ let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+ for(let i=27;i>=0;i--){
+  const d=addD(TODAY,-i),dow=pd(d).getDay();
+  D.steps[d]={steps:Math.round(6000+rnd()*6000+(i<3?3000:0)),kcal:Math.round(300+rnd()*300)};
+  if([1,4].includes(dow))D.workouts['d'+d+'a']={date:d,kind:'strength',name:'Leg day',min:65,ex:'Squat 5x5 100kg, RDL 3x8 80kg, Lunges 3x10'};
+  if([2,5].includes(dow))D.workouts['d'+d+'b']={date:d,kind:'strength',name:'Push',min:55,ex:'Bench 4x6 75kg, OHP 3x8 45kg, Dips 3x10'};
+  if([3,0].includes(dow)){const km=i<8?(dow===0?16:8):(dow===0?10:6);D.workouts['d'+d+'c']={date:d,kind:'run',name:dow===0?'Long run':'Easy run',min:Math.round(km*5.6),km,hr:148+Math.round(rnd()*12)}}
+  if(i<3&&dow===6)D.workouts['d'+d+'d']={date:d,kind:'run',name:'Tempo run',min:35,km:7,hr:165};
+  const sl=i<3?5.5+rnd():6.5+rnd()*1.6;
+  D.checkins[d]={sleep:r1(sl),water:r1(2+rnd()),energy:i<3?2:3+Math.round(rnd()),mood:i<3?3:3+Math.round(rnd()*2),pain:i<2?['Knee']:[],sev:i<2?5:0,sym:i===0?['Tired']:[],note:''};
+  D.meals[d]={items:[{name:'Oats, whey, banana',kcal:520,p:38},{name:'Chicken rice bowl',kcal:700,p:45},{name:'Paneer roti dinner',kcal:i<3?450:650,p:i<3?20:32}]};
+ }
+ return D;
+}
+
+/* ---------- helpers on data ---------- */
+const W=()=>Object.values(S.workouts);
+const wOn=d=>W().filter(w=>w.date===d);
+const loadOn=d=>wOn(d).reduce((a,w)=>a+(+w.min||0),0);
+const sumRange=(fn,end,n)=>{let t=0;for(let i=0;i<n;i++)t+=fn(addD(end,-i));return t};
+const kmRange=(end,n)=>{let t=0;for(let i=0;i<n;i++)wOn(addD(end,-i)).forEach(w=>{if(w.kind==='run')t+=+w.km||0});return t};
+const intake=d=>(S.meals[d]?.items||[]).reduce((a,m)=>({kcal:a.kcal+(+m.kcal||0),p:a.p+(+m.p||0)}),{kcal:0,p:0});
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function burn(d){
+ const wt=+S.profile.wt||70,bmr=wt*22,st=S.steps[d];
+ const active=st?.kcal?+st.kcal:(st?.steps||0)*0.04;
+ const train=wOn(d).reduce((a,w)=>a+(w.kj?w.kj/4.184:(+w.min||0)*(w.kind==='run'?10:6)),0);
+ return Math.round(bmr*1.1+active+train);
+}
+function lastCheckin(){const ks=Object.keys(S.checkins).sort();return ks.length?ks[ks.length-1]:null}
+function restStreak(d){let n=0;for(let i=0;i<30;i++){if(loadOn(addD(d,-i))>0)n++;else break}return n}
+
+/* ---------- the reasoning engine ---------- */
+function analyze(){
+ const d=S.checkins[TODAY]?TODAY:lastCheckin()||TODAY,c=S.checkins[d],y=addD(d,-1);
+ const out={day:d,score:null,label:'',reasons:[],patterns:[],flag:null};
+ const a7=sumRange(loadOn,d,7),a28=sumRange(loadOn,d,28),acwr=a28?a7/(a28/4):0;
+ const km7=kmRange(d,7),kmPrev=(kmRange(addD(d,-7),21))/3;
+ const streak=restStreak(addD(d,-1));
+ const yl=loadOn(y),yRuns=wOn(y).filter(w=>w.kind==='run'),yIn=intake(y),yBurn=burn(y);
+ let s=72;
+ if(c){
+  if(c.sleep!=null&&c.sleep!==''){const sl=+c.sleep;
+   if(sl>=7.5){s+=10;out.reasons.push(['good',`You slept ${sl} h, enough for full recovery.`])}
+   else if(sl>=6.5){out.reasons.push(['warn',`You slept ${sl} h, a little short of the 7–9 h that recovery needs.`])}
+   else{s-=18;out.reasons.push(['bad',`Only ${sl} h of sleep. Below 6.5 h, recovery, mood and pain tolerance all drop.`])}}
+  if(c.energy){s+=(c.energy-3)*5}
+  if(c.mood){s+=(c.mood-3)*3}
+  if(c.pain?.length){s-=(+c.sev||3)*2;out.reasons.push(['bad',`${c.pain.join(', ')} pain at ${c.sev||'?'}/10. See the reasons below.`])}
+  if(c.water!=null&&c.water!==''&&+c.water<2){s-=4;out.reasons.push(['warn',`${c.water} L of water. Under 2 L can bring headaches and tiredness, more so on training days.`])}
+ }
+ if(acwr>1.5){s-=14;out.reasons.push(['bad',`Training load this week is ${r1(acwr)}× your 4-week average. A jump above 1.5× is when most overuse injuries happen.`])}
+ else if(acwr>1.3){s-=6;out.reasons.push(['warn',`Training load is ${r1(acwr)}× your usual week. Hold it here before adding more.`])}
+ else if(a28&&acwr>=0.8){s+=4;out.reasons.push(['good',`Training load is steady at ${r1(acwr)}× your usual week.`])}
+ if(yl>=90||yRuns.some(r=>+r.km>=15)){s-=8;out.reasons.push(['warn',`Yesterday was big: ${yl} min${yRuns.length?`, including ${r1(yRuns.reduce((a,r)=>a+(+r.km||0),0))} km of running`:''}.`])}
+ if(streak>=6){s-=8;out.reasons.push(['warn',`${streak} training days in a row without a rest day.`])}
+ if(yIn.kcal>0){const gap=yIn.kcal-yBurn;
+  if(gap<-700){s-=6;out.reasons.push(['warn',`Yesterday you ate ${yIn.kcal} kcal against about ${yBurn} burned, a ${-gap} kcal gap. Big gaps slow recovery.`])}}
+ out.score=c?Math.max(0,Math.min(100,Math.round(s))):null;
+ out.label=out.score==null?'Do today\u2019s check-in to get a score':out.score>=75?'Ready to train hard':out.score>=55?'Train, but keep it moderate':out.score>=35?'Go easy today: mobility, walk, light work':'Rest and recover today';
+ if(c?.sym?.some(x=>RED.includes(x))||(c?.pain||[]).includes('Chest')&&(+c.sev>=5))out.flag='You logged '+[...(c.sym||[]).filter(x=>RED.includes(x)),...((c.pain||[]).includes('Chest')?['chest pain']:[])].join(', ').toLowerCase()+'. Do not train today. If it is severe, sudden, or comes with sweating, arm or jaw pain, or fainting, get urgent care now (112 in India).';
+
+ /* pain reasoning */
+ if(c?.pain?.length){
+  const first=(()=>{let f=d;for(let i=1;i<14;i++){const p=S.checkins[addD(d,-i)];if(p?.pain?.some(x=>c.pain.includes(x)))f=addD(d,-i);else break}return f})();
+  c.pain.forEach(p=>{
+   const m=MAP[p]||{kw:/$^/,run:false,why:''},items=[];
+   for(let i=0;i<=3;i++){const dd=addD(first,-i);wOn(dd).forEach(w=>{
+    const txt=(w.name||'')+' '+(w.ex||'');
+    if(m.kw.test(txt))items.push(`${fmtD(dd)}: ${w.name}${w.ex?' ('+w.ex+')':''}, ${i===0?'the same day':i+' day'+(i>1?'s':'')+' before'} the pain began.`);
+    else if(m.run&&w.kind==='run')items.push(`${fmtD(dd)}: ${w.name}, ${w.km||'?'} km, ${i===0?'the same day':i+' day'+(i>1?'s':'')+' before'} the pain began.`);
+   })}
+   if(m.run&&kmPrev>0&&km7>kmPrev*1.3)items.push(`Running this week is ${r1(km7)} km against your usual ${r1(kmPrev)} km, up ${Math.round((km7/kmPrev-1)*100)}%. The common rule is to add no more than 10% a week.`);
+   if(acwr>1.3)items.push(`Total training load is ${r1(acwr)}× your usual week.`);
+   const sl2=[0,1].map(i=>+S.checkins[addD(d,-i)]?.sleep).filter(x=>x>0);
+   if(sl2.length&&avg(sl2)<6.5)items.push(`You've averaged ${r1(avg(sl2))} h of sleep in the last two nights, which lowers pain tolerance and slows tissue repair.`);
+   const days=Math.round((pd(d)-pd(first))/864e5)+1;
+   let verdict=items.length?'Most likely cause: '+m.why.charAt(0).toLowerCase()+m.why.slice(1):m.why+' Nothing in your recent logs explains it clearly, so note what you did outside the gym.';
+   let advice=days>=5?`This has lasted ${days} days. Pain past 5 days, sharp or joint pain, swelling, or pain that changes how you walk is worth a physiotherapist.`:'Soreness that peaks 24–72 h after a session is usually normal muscle soreness. Keep moving lightly, skip loading that area for 2–3 days, and check in tomorrow.';
+   out.patterns.push({bad:true,title:`${p} pain, ${c.sev}/10`,body:verdict,items,foot:advice});
+  });
+ }
+ /* feeling off */
+ if(c&&(c.sym?.length||(c.mood&&c.mood<=2)||(c.energy&&c.energy<=2))){
+  const items=[];
+  const sl3=[0,1,2].map(i=>+S.checkins[addD(d,-i)]?.sleep).filter(x=>x>0);
+  if(sl3.length&&avg(sl3)<6.5)items.push(`Sleep has averaged ${r1(avg(sl3))} h over the last ${sl3.length} nights.`);
+  if(yIn.kcal>0&&yIn.kcal<yBurn-500)items.push(`You ate ${yBurn-yIn.kcal} kcal less than you burned yesterday.`);
+  const tgtP=(+S.profile.wt||70)*1.6;if(yIn.p>0&&yIn.p<tgtP*0.7)items.push(`Protein yesterday was ${Math.round(yIn.p)} g against a target near ${Math.round(tgtP)} g.`);
+  if(c.water!=null&&c.water!==''&&+c.water<2)items.push(`Water is low at ${c.water} L.`);
+  if(streak>=5)items.push(`${streak} training days in a row.`);
+  if(acwr>1.3)items.push(`Training load is ${r1(acwr)}× your usual.`);
+  const st7=avg([1,2,3].map(i=>S.steps[addD(d,-i)]?.steps).filter(Boolean));if(st7&&st7<4000)items.push(`Steps have averaged ${Math.round(st7)} a day for 3 days. Low movement often drags mood down.`);
+  const what=[...(c.sym||[])];if(c.mood<=2)what.push('low mood');if(c.energy<=2)what.push('low energy');
+  out.patterns.push({bad:true,title:'Feeling off: '+what.join(', ').toLowerCase(),body:items.length?'Your logs point to these likely reasons:':'Nothing in your training, food or sleep logs explains this. Stress, illness coming on, or something outside the logs is more likely.',items,foot:items.length?'Fix the top item first. Sleep and food usually move mood within one or two days.':''});
+ }
+ /* long-term patterns */
+ const days=[...Array(28)].map((_,i)=>addD(d,-i));
+ const good=[],bad=[];days.forEach(x=>{const k=S.checkins[x],p=S.checkins[addD(x,-1)];if(k?.mood&&p?.sleep){(+p.sleep>=7?good:bad).push(+k.mood)}});
+ if(good.length>=3&&bad.length>=3){const g=avg(good),b=avg(bad);out.patterns.push({title:'Sleep sets your mood',body:`After 7 h or more of sleep your mood averages ${r1(g)}/5. After less, it averages ${r1(b)}/5.`,items:[],foot:Math.abs(g-b)>=0.5?'This is your strongest lever. Protect 7+ hours.':'In your data, sleep has only a small effect on mood so far.'})}
+ const ing=days.map(intake).filter(x=>x.kcal>0);
+ if(ing.length>=3){const ak=Math.round(avg(ing.map(x=>x.kcal))),ap=Math.round(avg(ing.map(x=>x.p))),tg=+S.profile.kcal||0,tp=Math.round((+S.profile.wt||70)*1.6);
+  out.patterns.push({title:'Food',body:`You average ${ak} kcal and ${ap} g protein a day over ${ing.length} logged days${tg?`, against a ${tg} kcal target`:''}.`,items:[ap<tp?`Protein is ${tp-ap} g short of ~${tp} g (1.6 g per kg). Adding one portion of chicken, paneer, eggs or whey closes it.`:`Protein meets the ~${tp} g target for your weight.`],foot:''})}
+ if(a28){const runs=W().filter(w=>w.kind==='run'&&days.includes(w.date)),str=W().filter(w=>w.kind==='strength'&&days.includes(w.date));
+  out.patterns.push({title:'Training balance',body:`In 28 days: ${str.length} strength sessions and ${runs.length} runs (${r1(runs.reduce((a,r)=>a+(+r.km||0),0))} km).`,items:[`This week ${a7} min against an average week of ${Math.round(a28/4)} min.`,streak>=6?`No rest day for ${streak} days. Plan one.`:`Rest is fine: longest current streak ${streak} days.`],foot:''})}
+ return out;
+}
+
+/* ---------- render ---------- */
+function render(){
+ $('today').textContent=pd(TODAY).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ $('demo').hidden=!demo;
+ const A=analyze();
+ $('score').textContent=A.score??'–';$('score').className='num'+(A.score!=null&&A.score<45?' bad':'');
+ $('slabel').textContent=A.label+(A.day!==TODAY&&A.score!=null?` (from ${fmtD(A.day)})`:'');
+ $('reasons').innerHTML=A.reasons.map(([t,x])=>`<li><span class="dot ${t}"></span><span>${esc(x)}</span></li>`).join('')||'<li class="muted">Log sleep, energy, mood and any pain to see the reasons behind your score.</li>';
+ $('flag').innerHTML=A.flag?`<div class="alert" role="alert"><strong>Warning.</strong> ${esc(A.flag)}</div>`:'';
+ $('patterns').innerHTML=A.patterns.map(p=>`<div class="pat${p.bad?' bad':''}"><h3>${esc(p.title)}</h3><p>${esc(p.body)}</p>${p.items.length?'<ul>'+p.items.map(i=>`<li>${esc(i)}</li>`).join('')+'</ul>':''}${p.foot?`<p class="small muted">${esc(p.foot)}</p>`:''}</div>`).join('')||'<p class="muted">Patterns appear once you have a few days of check-ins and workouts.</p>';
+ kpis();chart();lists();
+}
+function kpis(){
+ const y=addD(TODAY,-1),st=S.steps[TODAY]?.steps,sty=S.steps[y]?.steps;
+ const st7=avg([...Array(7)].map((_,i)=>S.steps[addD(TODAY,-i)]?.steps).filter(Boolean));
+ const a7=sumRange(loadOn,TODAY,7),p7=sumRange(loadOn,addD(TODAY,-7),7);
+ const km7=kmRange(TODAY,7),kmp=kmRange(addD(TODAY,-7),7);
+ const sl=[...Array(7)].map((_,i)=>+S.checkins[addD(TODAY,-i)]?.sleep).filter(x=>x>0);
+ const inY=intake(y),bY=burn(y);
+ const ch=(a,b,u='')=>b?`<b>${a>=b?'+':''}${Math.round(a-b)}${u}</b> vs last week`:'';
+ const T=[
+  {v:(st??sty)?(st??sty).toLocaleString():'–',l:st?'Steps today':'Steps yesterday',d:st7?`7-day average ${Math.round(st7).toLocaleString()}`:'Import Google Fit'},
+  {v:a7||'0',l:'Training min, 7 days',d:ch(a7,p7,' min')||'No training logged'},
+  {v:r1(km7),l:'Km run, 7 days',d:ch(km7,kmp,' km')||'Sync Strava'},
+  {v:sl.length?r1(avg(sl)):'–',l:'Avg sleep, 7 days',d:sl.length?`${sl.filter(x=>x<6.5).length} short nights`:'Add in check-in'},
+  {v:inY.kcal?inY.kcal.toLocaleString():'–',l:'Kcal eaten yesterday',d:inY.kcal?`about ${bY.toLocaleString()} burned, ${Math.round(inY.p)} g protein`:'Import Liftoff food'}
+ ];
+ $('kpis').innerHTML=T.map(t=>`<div class="kpi"><div class="v">${esc(t.v)}</div><div class="l">${esc(t.l)}</div><div class="d">${t.d}</div></div>`).join('');
+}
+const svg=$('chart');
+function chart(){
+ const w=svg.clientWidth||800,h=300,pl=36,pr=44,pt=28,pb=28,iw=w-pl-pr,ih=h-pt-pb;
+ const days=[...Array(28)].map((_,i)=>addD(TODAY,i-27));
+ const bw=iw/28;
+ const mx=Math.max(60,...days.map(loadOn));const sm=Math.max(10000,...days.map(d=>S.steps[d]?.steps||0));
+ let g='';
+ [0,.5,1].forEach(f=>{const yy=pt+ih-f*ih;g+=`<line x1="${pl}" x2="${w-pr}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${pl-6}" y="${yy+4}" text-anchor="end" font-size="12" fill="var(--grey)">${Math.round(mx*f)}</text><text x="${w-pr+6}" y="${yy+4}" font-size="12" fill="var(--grey)">${f?Math.round(sm*f/1000)+'k':''}</text>`});
+ days.forEach((d,i)=>{
+  const x=pl+i*bw+bw*.18,bwi=bw*.64;let yb=pt+ih;
+  const s=wOn(d).filter(w=>w.kind!=='run').reduce((a,w)=>a+(+w.min||0),0),r=wOn(d).filter(w=>w.kind==='run').reduce((a,w)=>a+(+w.min||0),0);
+  if(s){const hh=s/mx*ih;yb-=hh;g+=`<rect x="${x}" y="${yb}" width="${bwi}" height="${hh}" fill="var(--ink)"><title>${esc(fmtD(d))}: ${s} min strength</title></rect>`}
+  if(r){const hh=r/mx*ih;yb-=hh;g+=`<rect x="${x}" y="${yb}" width="${bwi}" height="${hh}" fill="var(--red)"><title>${esc(fmtD(d))}: ${r} min running</title></rect>`}
+  if(S.checkins[d]?.pain?.length)g+=`<circle cx="${x+bwi/2}" cy="${pt-14}" r="5" fill="var(--red)"><title>${esc(fmtD(d))}: ${esc(S.checkins[d].pain.join(', '))} pain ${S.checkins[d].sev}/10</title></circle>`;
+  if(i%7===0||i===27)g+=`<text x="${x+bwi/2}" y="${h-8}" text-anchor="middle" font-size="12" fill="var(--grey)">${esc(i===27?'Today':fmtD(d))}</text>`;
+ });
+ const pts=days.map((d,i)=>S.steps[d]?.steps!=null?`${pl+i*bw+bw/2},${pt+ih-S.steps[d].steps/sm*ih}`:null).filter(Boolean);
+ if(pts.length>1)g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="var(--grey)" stroke-width="2"/>`;
+ svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.innerHTML=g;
+}
+const ro=new ResizeObserver(()=>chart());ro.observe(svg);
+function lists(){
+ const ws=W().sort((a,b)=>b.date.localeCompare(a.date)||0).slice(0,12);
+ $('wlist').innerHTML=ws.map(w=>`<li><span class="date">${esc(fmtD(w.date))}</span><span><b>${esc(w.name||'Workout')}</b><br><span class="sub">${esc(w.ex||'')}${w.kind==='run'?esc(`${w.km?r1(+w.km)+' km · ':''}${w.km&&w.min?paceOf(w)+' /km · ':''}${w.hr?Math.round(w.hr)+' bpm':''}`):''}</span></span><span><span class="tag${w.kind==='run'?' run':''}">${esc(w.min?w.min+' min':w.kind)}</span></span></li>`).join('')||'<li class="muted" style="display:block">No workouts yet. Sync Strava or import Liftoff below.</li>';
+ const n7=W().filter(w=>w.date>addD(TODAY,-7)).length;$('wk-sum').textContent=n7?`${n7} sessions this week`:'';
+ const tg=+S.profile.kcal||2200,days=[...Array(7)].map((_,i)=>addD(TODAY,-i)).filter(d=>S.meals[d]?.items?.length);
+ $('food').innerHTML=days.length?days.map(d=>{const t=intake(d),pc=Math.min(100,t.kcal/tg*100);return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(d===TODAY?'Today':fmtD(d))}</b><span>${t.kcal.toLocaleString()} kcal · ${Math.round(t.p)} g protein</span></div><div class="bar"><i class="${t.kcal>tg?'over':''}" style="width:${pc}%"></i></div><div class="sub small muted" style="margin-top:4px">${esc(S.meals[d].items.map(m=>m.name).join(', '))}</div></div>`}).join(''):'<p class="muted">No food logged this week. Import your Liftoff food diary below.</p>';
+ $('food-sum').textContent=`Target ${tg.toLocaleString()} kcal`;
+}
+const paceOf=w=>{const p=w.min/w.km;return Math.floor(p)+':'+pad(Math.round((p%1)*60))};
+
+/* ---------- check-in form ---------- */
+const scale=(id,name)=>{$(id).innerHTML=[1,2,3,4,5].map(n=>`<label class="chip"><input type="radio" name="${name}" id="${name}-${n}" value="${n}">${n}</label>`).join('')};
+scale('ci-energy','en');scale('ci-mood','md');
+$('ci-pain').innerHTML=PAIN.map((p,i)=>`<label class="chip red"><input type="checkbox" id="pn-${i}" value="${esc(p)}">${esc(p)}</label>`).join('');
+$('ci-sym').innerHTML=SYM.map((p,i)=>`<label class="chip${RED.includes(p)?' red':''}"><input type="checkbox" id="sy-${i}" value="${esc(p)}">${esc(p)}</label>`).join('');
+$('ci-pain').addEventListener('change',()=>{$('sevbox').hidden=!$('ci-pain').querySelector('input:checked')});
+$('ci-sev').addEventListener('input',e=>$('sevv').textContent=e.target.value);
+function fillCheckin(d){
+ const c=S.checkins[d]||{};$('ci-sleep').value=c.sleep??'';$('ci-water').value=c.water??'';$('ci-note').value=c.note||'';
+ document.querySelectorAll('[name=en],[name=md]').forEach(r=>r.checked=false);
+ if(c.energy)$('en-'+c.energy).checked=true;if(c.mood)$('md-'+c.mood).checked=true;
+ $('ci-pain').querySelectorAll('input').forEach(i=>i.checked=(c.pain||[]).includes(i.value));
+ $('ci-sym').querySelectorAll('input').forEach(i=>i.checked=(c.sym||[]).includes(i.value));
+ $('ci-sev').value=c.sev||4;$('sevv').textContent=$('ci-sev').value;$('sevbox').hidden=!(c.pain||[]).length;
+}
+$('ci-date').value=TODAY;$('ci-date').max=TODAY;
+$('ci-date').addEventListener('change',()=>fillCheckin($('ci-date').value||TODAY));
+$('ci').addEventListener('submit',async e=>{e.preventDefault();
+ const d=$('ci-date').value||TODAY,pain=[...$('ci-pain').querySelectorAll('input:checked')].map(i=>i.value);
+ const c={sleep:$('ci-sleep').value===''?null:+$('ci-sleep').value,water:$('ci-water').value===''?null:+$('ci-water').value,
+  energy:+(document.querySelector('[name=en]:checked')?.value||0)||null,mood:+(document.querySelector('[name=md]:checked')?.value||0)||null,
+  pain,sev:pain.length?+$('ci-sev').value:0,sym:[...$('ci-sym').querySelectorAll('input:checked')].map(i=>i.value),note:$('ci-note').value.trim()};
+ leaveDemo();S.checkins[d]=c;render();
+ const ok=await save('c_'+d,{t:'c',d,...c});
+ $('ci-status').textContent=ok?'Saved. Your score and reasons are updated above.':'Shown above, but not saved: storage is not available here.';
+ $('ci-status').className='status'+(ok?'':' err');
+ $('readiness').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+});
+
+/* ---------- manual adds ---------- */
+$('aw-date').value=TODAY;$('am-date').value=TODAY;
+$('addw').addEventListener('submit',async e=>{e.preventDefault();
+ const nm=$('aw-name').value.trim();if(!nm&&!$('aw-min').value)return;
+ const [name,...rest]=nm.split(':');
+ const w={date:$('aw-date').value||TODAY,kind:$('aw-kind').value,name:(name||'Workout').trim(),ex:rest.join(':').trim(),min:+$('aw-min').value||0,km:+$('aw-km').value||0,src:'manual'};
+ const id='m'+Date.now();leaveDemo();S.workouts[id]=w;render();await save('w_'+id,{t:'w',...w});e.target.reset();$('aw-date').value=TODAY;
+});
+$('addm').addEventListener('submit',async e=>{e.preventDefault();
+ const nm=$('am-name').value.trim();if(!nm)return;const d=$('am-date').value||TODAY;
+ leaveDemo();const day=S.meals[d]||{items:[]};day.items=[...day.items,{name:nm,kcal:+$('am-kcal').value||0,p:+$('am-p').value||0}];S.meals[d]=day;render();
+ await save('m_'+d,{t:'m',d,items:day.items});e.target.reset();$('am-date').value=TODAY;
+});
+$('prof').addEventListener('submit',async e=>{e.preventDefault();
+ leaveDemo();S.profile={wt:+$('p-wt').value||null,kcal:+$('p-kcal').value||null,goal:$('p-goal').value.trim()};render();
+ const ok=await save('profile',{t:'p',...S.profile});$('p-status').textContent=ok?'Saved.':'Not saved: storage is not available here.';
+});
+function fillProfile(){$('p-wt').value=S.profile.wt??'';$('p-kcal').value=S.profile.kcal??'';$('p-goal').value=S.profile.goal||''}
+
+/* ---------- storage ---------- */
+function leaveDemo(){if(demo){demo=false;S={profile:{},checkins:{},workouts:{},steps:{},meals:{}};fillProfile()}}
+function standalone(){
+ local=lsOK;$('store-status').textContent=lsOK?'Saved in this browser only. Nothing is uploaded anywhere.':'This browser blocks storage, so changes are not kept.';
+ const off=(id,msg)=>{const el=$(id);if(el){el.textContent=msg;el.className='status'}};
+ $('strava-sync').disabled=true;off('strava-status','Strava sync works in the Claude version of this dashboard. Here, add runs by hand.');
+ $('lo-img').disabled=true;$('lo-img').parentElement.style.opacity=.5;off('lo-status','Reading screenshots works in the Claude version. CSV upload works here.');
+ $('askb').disabled=true;document.querySelectorAll('#presets button').forEach(b=>b.disabled=true);off('ask-status','The coach works in the Claude version of this dashboard.');
+ const docs=lsOK?loadLocal():[];
+ if(docs.length){demo=false;S={profile:{},checkins:{},workouts:{},steps:{},meals:{}};ingest(docs);fillProfile();fillCheckin(TODAY);render()}
+}
+const clean=o=>JSON.parse(JSON.stringify(o));
+const LS='vital:';
+const lsOK=(()=>{try{localStorage.setItem(LS+'t','1');localStorage.removeItem(LS+'t');return true}catch{return false}})();
+let local=false;
+async function save(id,obj){
+ if(local){try{localStorage.setItem(LS+id,JSON.stringify(clean(obj)));return true}catch{return false}}
+ if(!db||!base)return false;try{await db.doc(base+'/'+id).set(clean(obj));return true}catch(e){console.log('save failed',e);return false}}
+function loadLocal(){const docs=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(LS)&&k!==LS+'t'){try{docs.push({id:k.slice(LS.length),v:JSON.parse(localStorage.getItem(k))})}catch{}}}return docs}
+async function saveMany(pairs,st){let n=0;for(const [id,o] of pairs){if(await save(id,o))n++;if(st&&n%20===0)st(`Saving ${n} of ${pairs.length}…`)}return n}
+function ingest(docs){
+ docs.forEach(x=>{const v=x.v||(x.data?x.data():x),id=x.id;
+  if(v.t==='p')S.profile={wt:v.wt,kcal:v.kcal,goal:v.goal};
+  else if(v.t==='c')S.checkins[v.d]=v;
+  else if(v.t==='w')S.workouts[id.replace(/^w_/,'')]=v;
+  else if(v.t==='s')S.steps[v.d]=v;
+  else if(v.t==='m')S.meals[v.d]={items:v.items||[]};
+ });
+}
+async function boot(){
+ S=makeDemo();demo=true;render();fillProfile();
+ const st=$('store-status');
+ try{
+  if(!window.claude?.use){standalone();return}
+  const [d,u]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
+  db=d;uid=u?await u.id():null;
+  if(!db||!uid){standalone();return}
+  base='data/users/'+uid;
+  const timer=setTimeout(()=>{st.textContent='Storage is slow to answer. Your data will appear when it loads.'},10000);
+  const snap=await db.collection(base).get();clearTimeout(timer);
+  if(snap.docs.length){demo=false;S={profile:{},checkins:{},workouts:{},steps:{},meals:{}};ingest(snap.docs);fillProfile();fillCheckin(TODAY);render()}
+  st.textContent='Your data is private to you and saved to your account.';
+ }catch(e){console.log(e);st.textContent='Could not reach storage, so changes are not kept.'}
+}
+
+/* ---------- CSV ---------- */
+function csv(text){
+ const rows=[];let row=[],f='',q=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(q){if(ch=='"'){if(text[i+1]=='"'){f+='"';i++}else q=false}else f+=ch}
+  else if(ch=='"')q=true;else if(ch==','){row.push(f);f=''}else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&text[i+1]=='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}
+ if(f||row.length){row.push(f);rows.push(row)}
+ const h=(rows.shift()||[]).map(x=>x.trim().toLowerCase());
+ return rows.filter(r=>r.some(c=>c.trim())).map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]||'').trim()])));
+}
+const col=(r,...names)=>{for(const n of names){const k=Object.keys(r).find(k=>k===n||k.includes(n));if(k&&r[k]!=='')return r[k]}return ''};
+function toDate(s){if(!s)return null;const m=s.match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];const d=new Date(s);return isNaN(d)?null:ld(d)}
+const num=s=>{const n=parseFloat(String(s).replace(/[^\d.\-]/g,''));return isNaN(n)?0:n};
+
+$('gf-csv').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const st=$('gf-status');st.className='status';
+ try{const rows=csv(await f.text()),cut=addD(TODAY,-120),pairs=[];leaveDemo();
+  rows.forEach(r=>{const d=toDate(col(r,'date'));if(!d||d<cut)return;const steps=Math.round(num(col(r,'step count','steps')));if(!steps)return;
+   const v={steps,kcal:Math.round(num(col(r,'calories')))||null,move:Math.round(num(col(r,'move minutes')))||null,km:r1(num(col(r,'distance'))/1000)||null};
+   S.steps[d]=v;pairs.push(['s_'+d,{t:'s',d,...v}])});
+  if(!pairs.length){st.textContent='No daily step counts found. Upload "Daily activity metrics.csv" from the Fit folder.';st.className='status err';return}
+  render();const n=await saveMany(pairs,t=>st.textContent=t);
+  st.textContent=`Imported ${pairs.length} days of steps${n<pairs.length?`, ${n} saved`:''}.`;
+ }catch(err){st.textContent='Could not read that file.';st.className='status err'}e.target.value=''});
+
+$('lo-csv').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const st=$('lo-status');st.className='status';
+ try{const rows=csv(await f.text());leaveDemo();const ws={},ms={};
+  rows.forEach(r=>{const d=toDate(col(r,'date','time','day'));if(!d)return;
+   const food=col(r,'food','meal','item');const kcal=num(col(r,'calories','kcal','energy'));
+   if(food&&kcal){(ms[d]=ms[d]||[]).push({name:food,kcal:Math.round(kcal),p:Math.round(num(col(r,'protein')))});return}
+   const ex=col(r,'exercise','movement','lift');if(!ex)return;const k=d+'|'+(col(r,'workout','routine','session')||'Workout');
+   const w=ws[k]=ws[k]||{date:d,kind:'strength',name:col(r,'workout','routine','session')||'Workout',parts:{},min:Math.round(num(col(r,'duration','minutes')))||0,src:'liftoff'};
+   const sets=num(col(r,'sets'))||1,reps=num(col(r,'reps')),kg=num(col(r,'weight','kg','load'));
+   const p=w.parts[ex]=w.parts[ex]||{n:0,reps,kg};p.n+=sets;p.kg=Math.max(p.kg,kg);});
+  const pairs=[];
+  Object.entries(ws).forEach(([k,w])=>{w.ex=Object.entries(w.parts).map(([n,p])=>`${n} ${p.n}x${p.reps||'?'}${p.kg?' '+p.kg+'kg':''}`).join(', ');delete w.parts;if(!w.min)w.min=60;const id='lo'+k.replace(/[^a-z0-9]/gi,'');S.workouts[id]=w;pairs.push(['w_'+id,{t:'w',...w}])});
+  Object.entries(ms).forEach(([d,items])=>{S.meals[d]={items};pairs.push(['m_'+d,{t:'m',d,items}])});
+  if(!pairs.length){st.textContent='No workouts or food found in that CSV. Try screenshots instead.';st.className='status err';return}
+  render();await saveMany(pairs,t=>st.textContent=t);st.textContent=`Imported ${Object.keys(ws).length} workouts and ${Object.keys(ms).length} days of food.`;
+ }catch(err){st.textContent='Could not read that file.';st.className='status err'}e.target.value=''});
+
+$('lo-img').addEventListener('change',async e=>{const files=[...e.target.files];if(!files.length)return;const st=$('lo-status');st.className='status';
+ try{
+  sample=sample||await window.claude?.use?.('sample');
+  if(!sample){st.textContent='Reading screenshots needs Claude, which is not available in this view.';st.className='status err';return}
+  const lim=await sample.limits();if(!lim.images){st.textContent='Image reading is not available here. Use a CSV or add by hand.';st.className='status err';return}
+  st.textContent=`Claude is reading ${files.length} screenshot${files.length>1?'s':''}…`;
+  const res=await sample.json(`These are screenshots from the Liftoff app (a workout log and food diary). Today is ${TODAY}. Extract every workout and every food entry you can see. If a screenshot shows a weekday or relative date, convert it to YYYY-MM-DD using today's date. Return JSON only: {"workouts":[{"date":"YYYY-MM-DD","name":"Leg day","minutes":60,"exercises":[{"name":"Squat","sets":5,"reps":5,"kg":100}]}],"meals":[{"date":"YYYY-MM-DD","name":"Chicken rice","kcal":650,"protein":40}]}. Use 0 for unknown numbers. Use empty arrays if none.`,{images:files,modelTier:'default'});
+  leaveDemo();const pairs=[];
+  (res?.workouts||[]).forEach((w,i)=>{const d=toDate(String(w.date||''))||TODAY;const v={date:d,kind:'strength',name:String(w.name||'Workout').slice(0,80),min:+w.minutes||60,ex:(w.exercises||[]).map(x=>`${x.name} ${x.sets||'?'}x${x.reps||'?'}${+x.kg?' '+x.kg+'kg':''}`).join(', ').slice(0,400),src:'liftoff'};const id='li'+d.replace(/-/g,'')+v.name.replace(/[^a-z0-9]/gi,'').slice(0,20);S.workouts[id]=v;pairs.push(['w_'+id,{t:'w',...v}])});
+  const md={};(res?.meals||[]).forEach(m=>{const d=toDate(String(m.date||''))||TODAY;(md[d]=md[d]||[]).push({name:String(m.name||'Food').slice(0,80),kcal:Math.round(+m.kcal||0),p:Math.round(+m.protein||0)})});
+  Object.entries(md).forEach(([d,items])=>{const ex=S.meals[d]?.items||[];const keep=ex.filter(a=>!items.some(b=>b.name===a.name));const all=[...keep,...items];S.meals[d]={items:all};pairs.push(['m_'+d,{t:'m',d,items:all}])});
+  render();await saveMany(pairs);
+  st.textContent=pairs.length?`Read ${(res?.workouts||[]).length} workouts and ${(res?.meals||[]).length} food entries. Check them in the lists above.`:'Claude found no workouts or food in those screenshots.';
+ }catch(err){st.textContent=err?.code==='not_granted'?'Claude access was not allowed for this page.':err?.code==='rate_limited'?'Too many requests. Try again in a minute.':'Could not read the screenshots: '+(err?.message||'unknown error');st.className='status err'}
+ e.target.value=''});
+
+/* ---------- Strava ---------- */
+function findActs(x,depth=0){
+ if(depth>4||!x)return null;
+ if(typeof x==='string'){try{return findActs(JSON.parse(x),depth+1)}catch{return null}}
+ if(Array.isArray(x)){if(x.length&&typeof x[0]==='object'&&x.some(a=>a&&('distance' in a||'moving_time' in a||'sport_type' in a)))return x;for(const v of x){const r=findActs(v,depth+1);if(r)return r}return null}
+ if(typeof x==='object'){for(const v of Object.values(x)){const r=findActs(v,depth+1);if(r)return r}}
+ return null;
+}
+$('strava-sync').addEventListener('click',async()=>{const st=$('strava-status'),b=$('strava-sync');st.className='status';b.disabled=true;st.textContent='Asking Strava…';
+ try{
+  mcp=mcp||await window.claude?.use?.('mcp');
+  if(!mcp){st.textContent='Connectors are not available in this view. Open the page in Claude.';st.className='status err';return}
+  let input={};
+  try{const desc=await mcp.describeTool('Strava','list_activities');const p=desc?.inputSchema?.properties||{};
+   const after=Math.floor((Date.now()-60*864e5)/1000);
+   if('per_page' in p)input.per_page=100;if('limit' in p)input.limit=100;
+   if('after' in p)input.after=p.after.type==='string'?new Date(after*1000).toISOString():after;
+  }catch{}
+  const res=await mcp.callTool('Strava','list_activities',input);
+  let acts=findActs(res?.payload)||findActs((res?.content||[]).map(c=>c.text).filter(Boolean));
+  if(!acts){st.textContent='Strava answered, but no activities were found in the reply.';st.className='status err';return}
+  leaveDemo();const pairs=[];
+  acts.forEach(a=>{const ds=a.start_date_local||a.start_date||a.date;const d=toDate(String(ds||''));if(!d)return;
+   const t=String(a.sport_type||a.type||'').toLowerCase();
+   const km=+a.distance>300?(+a.distance)/1000:(+a.distance_km||+a.distance||0);
+   const sec=+a.moving_time||+a.elapsed_time||0;
+   const v={date:d,kind:/run/.test(t)?'run':'other',name:String(a.name||a.sport_type||'Activity').slice(0,80),min:Math.round(sec/60)||+a.moving_time_minutes||0,km:r1(km),hr:+a.average_heartrate||null,kj:+a.kilojoules||null,elev:+a.total_elevation_gain||null,src:'strava'};
+   if(!/run/.test(t))v.ex=(a.sport_type||a.type||'')+(km?` · ${r1(km)} km`:'');
+   const id='st'+(a.id??(d+v.name).replace(/[^a-z0-9]/gi,''));S.workouts[id]=v;pairs.push(['w_'+id,{t:'w',...v}])});
+  render();const n=await saveMany(pairs,t=>st.textContent=t);
+  st.textContent=`Synced ${pairs.length} Strava activities${n<pairs.length?` (${n} saved)`:''}.`;
+ }catch(err){const c=err?.code;
+  st.textContent=c==='server_not_connected'?'Strava isn\u2019t connected. Add it in claude.ai Settings, Connectors, then try again.':c==='needs_reauth'?'Strava needs you to sign in again in claude.ai Settings, Connectors.':c==='not_in_manifest'?'Strava access was declined for this page.':'Strava sync failed: '+(err?.message||'unknown error');st.className='status err'}
+ finally{b.disabled=false}
+});
+
+/* ---------- coach ---------- */
+const PRE=['Why do I feel off today?','Why does it hurt, and what should I train today?','Am I eating enough protein for my goal?','How has my running changed this month?'];
+$('presets').innerHTML=PRE.map((p,i)=>`<button type="button" class="ghost" id="pre-${i}">${esc(p)}</button>`).join('');
+PRE.forEach((p,i)=>$('pre-'+i).addEventListener('click',()=>{$('ask').value=p;ask()}));
+$('askf').addEventListener('submit',e=>{e.preventDefault();ask()});
+let ctl=null;
+function summary(){
+ const days=[...Array(28)].map((_,i)=>addD(TODAY,-i));
+ return JSON.stringify({today:TODAY,profile:S.profile,analysis:analyze(),
+  days:days.map(d=>({d,checkin:S.checkins[d]||null,steps:S.steps[d]?.steps||null,food:intake(d),workouts:wOn(d).map(w=>({kind:w.kind,name:w.name,min:w.min,km:w.km||undefined,hr:w.hr||undefined,ex:w.ex||undefined}))})).filter(x=>x.checkin||x.steps||x.food.kcal||x.workouts.length)});
+}
+async function ask(){
+ const q=$('ask').value.trim();if(!q)return;const st=$('ask-status'),out=$('answer');st.className='status';
+ try{
+  sample=sample||await window.claude?.use?.('sample');
+  if(!sample){st.textContent='The coach needs Claude, which is not available in this view.';st.className='status err';return}
+  ctl?.abort();ctl=new AbortController();$('askb').disabled=true;st.textContent='Thinking…';out.style.display='block';out.textContent='';
+  const prompt=`You are a personal performance coach (not a doctor) for one person. Below is their own health data for the last 28 days as JSON: daily check-ins (sleep hours, water litres, energy and mood 1-5, pain areas with severity 0-10, symptoms), steps, food totals, and workouts from Strava (runs) and Liftoff (strength). "analysis" is a rule-based read of today.\n\nAnswer their question using only this data. Give the reasoning: name the specific days, sessions and numbers that explain it. Then give a clear recommendation for today. Keep it under 220 words, plain text, short paragraphs or dashes, no markdown headings. If they report chest pain, trouble breathing, fainting, a racing heart at rest, or numbness, tell them to stop and seek urgent medical care first. If data is missing, say what to log.\n\nDATA:\n${summary()}\n\nQUESTION: ${q}`;
+  const r=await sample(prompt,{signal:ctl.signal,modelTier:'default',cache:false,onText:({text})=>{out.textContent=text}});
+  out.textContent=r.text;st.textContent=demo?'Answered from the sample data.':'';
+ }catch(err){if(err?.name==='AbortError'||err?.code==='cancelled')return;
+  st.textContent=err?.code==='not_granted'?'Claude access was not allowed for this page.':err?.code==='rate_limited'?'Too many questions. Try again in a minute.':'The coach could not answer: '+(err?.message||'unknown error');st.className='status err';if(!out.textContent)out.style.display='none'}
+ finally{$('askb').disabled=false}
+}
+
+fillCheckin(TODAY);
+boot();
+}
+</script>
+</body>
+</html>
